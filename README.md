@@ -1,7 +1,7 @@
 # Knowledge Video Editor · 知识型口播智能剪辑
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](VERSION)
 
 > 一段没剪过的口播视频进去，一条能直接发布的知识型成片出来。
 > 让知识看得见，让逻辑更清晰，让观看不枯燥。
@@ -120,6 +120,17 @@ examples/              4 类导演计划示例
 
 MIT © 2026 WWF885
 
+
+## V1.2.0 更新（爆款标题 · 双色谱 · 六向落位）
+
+- **顶部爆款大字标题**：每章一条，压在本章第一块画板上方，衬线金色渐变大字 + `01｜` 序号竖线 + 英文大写副标 + `/ 总章数`，3.2s 遮罩擦入→停留→上滑淡出；有标题时导航条自动下移至 y=382 并铺顶部柔光。
+- **双色谱交替**：`storyboard.dual_theme: true` + `theme_alt`（默认 `pearl_green`），奇偶章自动换主题，导航/字幕/背景/标题跟随换色，珍珠白×雾绿与墨绿×深墨蓝交替。
+- **圆形头像 300px + 六向智能落位**：按画面形态自动选顶/中/底 × 左/右，卡片中段左右交替、金句数字沉底、图表居中，顶/底落位不再给内容让位。
+- **字幕关键词高亮**：字幕支持 `**关键词**` 标记，渲染为强调色 900 字重。
+- **标题自适应字号**：按可用宽度自动缩字号，长标题不再末字换行或出血。
+- **性能**：噪点改静态贴图、去掉 `mixBlendMode` 与 `backdrop-filter`，单帧成本约 1s → 0.4s。
+
+详见 `V1.2变更说明.md`。
 
 ## V1.0.1 更新（真人常驻）
 
