@@ -21,18 +21,23 @@ type Props = {
   zoom?: number;
   /** 源视频宽高比（width/height） */
   srcAspect?: number;
-  /** 头像与画面右边缘的距离 */
+  /** 头像与画面边缘的距离 */
   margin?: number;
-  /** 距画面顶部的距离 */
+  /** 距画面顶部的距离（slot 未指定时生效） */
   top?: number;
+  /** V1.1 落位：top_right / top_left / bottom_right / bottom_left / mid_left / mid_right */
+  slot?: string;
+  /** 圆内是否需要强调色细环 */
+  ring?: boolean;
 };
 
 /**
- * 真人圆形头像（右上角常驻，V1.0.3 自动取景）。
+ * 真人圆形头像（V1.1：可换位 + 更大）。
  * 规则：
  *  1) 圆内必须同时露出头发、完整五官（含下巴）、双肩；
- *  2) 取景窗口绝不越出原片画面（start 夹在 [0, 1-window] 内，zoom 不小于 1）；
- *  3) 头发顶部固定留 6% 窗口高度，剩余全部给肩颈。
+ *  2) 落位由分镜决定（6 个候选位），内容区必须为它让位，绝不压住标题/卡片/字幕；
+ *  3) 取景窗口绝不越出原片画面（start 夹在 [0, 1-window] 内，zoom 不小于 1）；
+ *  4) 头发顶部固定留 6% 窗口高度，剩余全部给肩颈。
  */
 export const PresenterBadge: React.FC<Props> = ({
   src,
@@ -47,20 +52,22 @@ export const PresenterBadge: React.FC<Props> = ({
   srcAspect = 0.5625,
   margin,
   top,
+  slot = "top_right",
+  ring = true,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (!src) return null;
 
-  const D = size ?? (vertical ? 192 : 240);
+  const D = size ?? (vertical ? 248 : 300);
   const m = margin ?? (vertical ? 48 : 52);
-  const t0 = top ?? (vertical ? 316 : 152);
+  const t0 = top ?? (vertical ? 508 : 168);
 
   const aspect = Math.max(0.3, srcAspect);
 
   // 目标：头部占圆直径 55%；窗口高度 = 源片高度的 windowFrac。
   // windowFrac 最大到整幅宽（aspect），所以 zoom 不会 < 1 —— 保证不越出原片内容。
-  const targetHeadFill = 0.55;
+  const targetHeadFill = 0.58;
   const neededWindow = headRatio / targetHeadFill;
   const z = Math.max(1, zoom ?? aspect / Math.min(neededWindow, aspect));
   const windowFrac = Math.min(1, aspect / z);
@@ -92,20 +99,41 @@ export const PresenterBadge: React.FC<Props> = ({
       return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
     })();
 
+  const navBottom = vertical ? 508 : 132;
+  const subTop = vertical ? 1400 : 906;
+  const pos: React.CSSProperties = { position: "absolute" };
+  if (slot === "top_left") {
+    pos.left = m;
+    pos.top = top ?? navBottom;
+  } else if (slot === "bottom_left") {
+    pos.left = m;
+    pos.bottom = vertical ? 1920 - subTop + 24 : 84;
+  } else if (slot === "bottom_right") {
+    pos.right = m;
+    pos.bottom = vertical ? 1920 - subTop + 24 : 84;
+  } else if (slot === "mid_left") {
+    pos.left = m;
+    pos.top = vertical ? 720 : 380;
+  } else if (slot === "mid_right") {
+    pos.right = m;
+    pos.top = vertical ? 720 : 380;
+  } else {
+    pos.right = m;
+    pos.top = t0;
+  }
+
   return (
     <div
       style={{
-        position: "absolute",
-        right: m,
-        top: t0,
+        ...pos,
         width: D,
         height: D,
         borderRadius: "50%",
         overflow: "hidden",
-        border: `3px solid ${lightBg ? "rgba(255,255,255,0.94)" : "rgba(255,255,255,0.26)"}`,
+        border: `3px solid ${lightBg ? "rgba(255,255,255,0.94)" : "rgba(255,255,255,0.30)"}`,
         boxShadow: lightBg
-          ? "0 12px 30px rgba(23,60,57,0.20), 0 0 0 6px rgba(255,255,255,0.10)"
-          : "0 14px 34px rgba(0,0,0,0.48), 0 0 0 6px rgba(255,255,255,0.05)",
+          ? `0 14px 34px rgba(23,60,57,0.22), 0 0 0 6px rgba(255,255,255,0.10)${ring ? `, 0 0 0 8px ${theme.colors.accent}22` : ""}`
+          : `0 16px 40px rgba(0,0,0,0.52), 0 0 0 6px rgba(255,255,255,0.06)${ring ? `, 0 0 0 8px ${theme.colors.accent}2E` : ""}`,
         opacity: enter,
         transform: `scale(${interpolate(enter, [0, 1], [0.92, 1])})`,
         backgroundColor: theme.colors.surface,

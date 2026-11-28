@@ -73,6 +73,43 @@ def ffprobe_json(path: str) -> dict:
     return json.loads(r.stdout)
 
 
+# ---------------------------------------------------------------- 视频探测
+def probe(path: str) -> dict:
+    """归一化视频属性：尺寸/比例/方向/帧率/时长/音轨/大小。"""
+    data = ffprobe_json(path)
+    v = next((s for s in data["streams"] if s["codec_type"] == "video"), None)
+    a = next((s for s in data["streams"] if s["codec_type"] == "audio"), None)
+    if v is None:
+        raise RuntimeError("文件里没有视频流")
+
+    w, h = int(v["width"]), int(v["height"])
+    ratio = f"{w}:{h}"
+    if abs(w / h - 16 / 9) < 0.05:
+        ratio = "16:9"
+    elif abs(w / h - 9 / 16) < 0.05:
+        ratio = "9:16"
+    elif abs(w / h - 1) < 0.03:
+        ratio = "1:1"
+
+    num, _, den = str(v.get("avg_frame_rate", "0/1")).partition("/")
+    fps = round(float(num) / float(den), 3) if den and float(den) else 0.0
+
+    dur = float(data["format"].get("duration") or v.get("duration") or 0)
+    return {
+        "width": w, "height": h, "aspect_ratio": ratio,
+        "orientation": "horizontal" if w > h else ("vertical" if h > w else "square"),
+        "fps": fps, "duration": round(dur, 3), "duration_hms": fmt_time(dur),
+        "video_codec": v.get("codec_name"), "pix_fmt": v.get("pix_fmt"),
+        "bitrate_kbps": int(int(data["format"].get("bit_rate", 0)) / 1000) if data["format"].get("bit_rate") else None,
+        "audio": None if not a else {
+            "codec": a.get("codec_name"), "channels": a.get("channels"),
+            "sample_rate": int(a.get("sample_rate", 0)),
+        },
+        "container": data["format"].get("format_name"),
+        "size_mb": round(int(data["format"].get("size", 0)) / 1024 ** 2, 2),
+    }
+
+
 # ---------------------------------------------------------------- 文本
 def pct(v: float) -> int:
     return int(round(v * 100))

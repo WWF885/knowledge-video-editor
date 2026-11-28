@@ -22,6 +22,6 @@ python3 scripts/render_video.py --storyboard examples/knowledge/storyboard.json 
 
 ## 注意
 
-- 示例里的 `content` 是示意内容，不是真实数据。`source` 字段刻意标注“示例数据”，提醒你换成可核实来源。
+- 示例里的 `content` 是示意内容，不是真实数据。`source` 字段刻意标注"示例数据"，提醒你换成可核实来源。
 - `subtitles.source` 指向 `work/subtitle.json`，缺失时渲染会退化为无字幕（质检会扣分）。
-- 这些示例是**结构范本**，不是“填空模板”。真实创作仍要按 `references/01` 判断类型、按 `06/07` 设计画面。
+- 这些示例是**结构范本**，不是"填空模板"。真实创作仍要按 `references/01` 判断类型、按 `06/07` 设计画面。

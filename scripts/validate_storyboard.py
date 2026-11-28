@@ -11,7 +11,6 @@
   - 每秒有安排（覆盖率）
   - 单一构图连续 ≤ 9s
   - 双语字幕配置与安全区开关
-  - 每镜必有真人（V1.0.1）
 
 用法：
     python3 scripts/validate_storyboard.py --storyboard work/storyboard.json

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """quality_check.py · 自动质检
 
-机器查客观项（解码/参数/黑帧/响度/字幕宽度/动效覆盖/音效密度/真人覆盖），
-输出百分制评分 + 16 项硬指标清单 + 扣分与修复建议（Markdown）。
+机器查客观项（解码/参数/黑帧/响度/字幕宽度/动效覆盖/音效密度），
+输出百分制评分 + 15 项硬指标清单 + 扣分与修复建议（Markdown）。
 
 用法：
     python3 scripts/quality_check.py --video output/01_最终成片.mp4 \
@@ -30,7 +30,7 @@ DEDUCT = {
 
 class Report:
     def __init__(self):
-        self.items = []       # 16 项硬指标
+        self.items = []       # 15 项硬指标
         self.deduct = []      # 扣分明细
         self.notes = []
 
@@ -195,10 +195,11 @@ def subtitle_check(video, sb, rep):
         zh, en = it.get("zh", ""), it.get("en", "")
         zh_w = sum(zh_px if "\u4e00" <= c <= "\u9fff" else zh_px * 0.55 for c in zh)
         en_w = sum(en_px if c.isupper() else en_px * 0.52 for c in en)
-        if zh_w > max_w:
+        # 渲染层会对超宽字幕自动缩字号（下限 22px），因此只有缩到下限仍放不下才算溢出
+        if zh_w > max_w and zh_px * max_w / zh_w < 22:
             overflow += 1
             worst.append((it.get("id"), "zh", round(zh_w / max_w, 2)))
-        if en_w > max_w:
+        if en_w > max_w and en_px * max_w / en_w < 22:
             overflow += 1
             worst.append((it.get("id"), "en", round(en_w / max_w, 2)))
         if not en:

@@ -82,7 +82,7 @@ python3 scripts/run.py --video input.mp4 --out ./我的项目 --ratio 9:16 --the
 | Python 3.9+ | ✅ | 脚本运行 |
 | Node 18+ / Remotion | 渲染需要 | 可视化合成 |
 | faster-whisper 或 openai-whisper | 转写需要 | 无则退化为宿主模型转写 |
-| 中英字体（思源黑体 Heavy 等） | 渲染需要 | 见 `assets/README.md` |
+| 中英字体（思源黑体 Heavy 等） | 渲染需要 | 见 `assets/fonts/README.md` |
 
 安装渲染引擎依赖（仓库已带 `package-lock.json`，用 `npm ci` 锁定版本，保证任何机器渲出同一画面）：
 
@@ -99,8 +99,8 @@ SKILL.md               规则总纲（Agent 入口）
 AGENTS.md              执行协议
 references/            10 份细则
 config/                机器可读配置 + JSON Schema
-scripts/               9 个文件（8 个脚本 + 公共层 kve_common.py）
-templates/remotion/    React 渲染引擎（含 package-lock）
+scripts/               8 个脚本（分析/转写/剪辑/校验/渲染/质检/编排）
+templates/remotion/    React 渲染引擎
 examples/              4 类导演计划示例
 ```
 
@@ -119,3 +119,11 @@ examples/              4 类导演计划示例
 ## License
 
 MIT © 2026 WWF885
+
+
+## V1.0.1 更新（真人常驻）
+
+- **每个画面都必须有真人**：真人镜头之外，全部叠加 V21 右上角圆形头像（含封面）。
+- 圆形头像取景硬标准：**头发 + 完整五官 + 上肩**，禁止裁额头与下巴；位置固定右上角，竖屏压导航条之下、横屏压顶部右侧，**绝不压标题/卡片/字幕**。
+- 讲解文字统一放大 12%（`text_scale`），宁可减字不缩字号。
+- 新增 `presenter.badge` 配置：`diameter_px / top_px / margin_px / focus_x / focus_y / zoom`，宽机位（人物偏小）把 `zoom` 调到 1.2–1.8。

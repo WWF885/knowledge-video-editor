@@ -5,8 +5,10 @@ const theme: ThemeConfig = {
   id: "dark_gold",
   name: "深空黑金",
   colors: {
-    background: "#101820",
-    surface: "#26323E",
+    background: "#0B1A17",
+    background_alt: "#0C1726",
+    surface: "#1A2422",
+    deep: "#050C0B",
     accent: "#D5B477",
     text_primary: "#F6F3EC",
     text_secondary: "#9AA9B6",
@@ -39,7 +41,8 @@ export const defaultProps: VideoProps = {
     fps: 30,
     duration: 12,
     cover: { lines: ["工作方式", "彻底变了"], duration: 2, emphasis_index: 1, visible_from_first_frame: true },
-    navigation: { enabled: true, chapters: ["现状", "逻辑", "案例", "总结"], height_ratio: 0.07 },
+    navigation: { enabled: true, chapters: ["现状", "逻辑", "案例", "总结"], height_ratio: 0.07,
+      hot_titles: { 现状: { line: "事情早就变了", sub: "WHAT CHANGED" }, 逻辑: { line: "三层逻辑拆开", sub: "THE LOGIC" }, 案例: { line: "真实案例复现", sub: "IN PRACTICE" }, 总结: { line: "把这套方法带走", sub: "TAKE AWAY" } } },
     subtitles: { languages: ["zh", "en"], layout: "chinese_above_english", safe_area_check: true },
     storyboard: [
       { scene_id: "S001", start: 0, end: 2, chapter: "现状", visual_type: "cover", content: { title_lines: ["工作方式", "彻底变了"] }, cover_visible: true, animation_plan: [{ time: 0, action: "cover_static" }] },

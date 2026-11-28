@@ -44,6 +44,9 @@ def build_props(sb: dict, ratio_override=None, subs_path=None) -> dict:
         "resolution": layout["resolution"],
         "fps": sb.get("fps", layout.get("fps", 30)),
     }
+    # V1.1 双色谱：奇沿用第二套主题（如 pearl_green 浅色）切章交替
+    if sb.get("dual_theme"):
+        props["themeAlt"] = k.theme_cfg(sb.get("theme_alt") or "pearl_green")
     if subs_path and Path(subs_path).exists():
         props["subtitles"] = k.read_json(subs_path)
     elif sb.get("subtitles", {}).get("source") and Path(sb["subtitles"]["source"]).exists():
@@ -123,7 +126,7 @@ def main():
     ap = argparse.ArgumentParser(description="渲染合成")
     ap.add_argument("--storyboard", required=True)
     ap.add_argument("--ratio", default=None, help="覆盖 storyboard 里的比例")
-    ap.add_argument("--audio", help="精剪后的原声（混音源）")
+    ap.add_argument("--audio", help="精剪后的原声（混音源，同时作为真人素材）")
     ap.add_argument("--presenter", help="真人素材路径，默认等于 --audio")
     ap.add_argument("--bgm", help="背景音乐路径")
     ap.add_argument("--bgm-db", type=float, default=-22)
@@ -139,6 +142,7 @@ def main():
     log = k.Log()
     sb = k.read_json(args.storyboard)
 
+    # 先校验，不通过不渲
     if not args.skip_validate:
         r = k.run([sys.executable, str(k.ROOT / "scripts" / "validate_storyboard.py"),
                    "--storyboard", args.storyboard])
@@ -149,7 +153,7 @@ def main():
         log("分镜校验通过", "ok")
 
     props = build_props(sb, args.ratio, args.subtitles)
-    # 精剪后的原声视频同时就是真人素材：分镜里的 presenter 镜头与圆形头像直接取它
+    # 精剪后的原声视频同时就是真人素材：分镜里的 presenter 镜头直接取它
     presenter = args.presenter or args.audio
     httpd = None
     if presenter and Path(presenter).exists():
@@ -166,8 +170,6 @@ def main():
             pass
     work = k.ensure_dir(Path(args.out).parent / "work" if Path(args.out).parent != Path(".") else "work")
     props_path = Path(work) / "render_props.json"
-    if not props_path.is_absolute():
-        props_path = props_path.resolve()
     k.write_json(props_path, props)
     log(f"props → {props_path}（主题 {props['theme']['id']}，"
         f"{props['resolution'][0]}×{props['resolution'][1]}，{len(sb.get('storyboard', []))} 镜头）")
@@ -182,7 +184,7 @@ def main():
     out_dir = k.ensure_dir(Path(args.out).parent)
     if args.cover:
         k.ensure_dir(Path(args.cover).parent)
-        if render_still(str(props_path), str(Path(args.cover).resolve()), log):
+        if render_still(str(props_path), args.cover, log):
             log(f"首帧封面 → {args.cover}", "ok")
 
     if args.cover_only:

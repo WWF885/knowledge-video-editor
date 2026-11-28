@@ -3,6 +3,8 @@ export type ThemeConfig = {
   name: string;
   colors: {
     background: string;
+    /** V1.1 第二套高级底色（与 background 交替使用） */
+    background_alt?: string;
     surface: string;
     deep?: string;
     accent: string;
@@ -14,6 +16,8 @@ export type ThemeConfig = {
   };
   typography: {
     font_family: string;
+    /** V1.1 爆款标题的艺术字体（衬线优先） */
+    hot_title_font?: string;
     title_px: { horizontal: number; vertical: number };
     chapter_px: { horizontal: number; vertical: number };
     point_px: { horizontal: number; vertical: number };
@@ -51,7 +55,14 @@ export type Storyboard = {
     emphasis_index?: number;
     visible_from_first_frame?: boolean;
   };
-  navigation: { enabled: boolean; chapters: string[]; height_ratio?: number; hide_during_cover?: boolean };
+  navigation: {
+    enabled: boolean;
+    chapters: string[];
+    height_ratio?: number;
+    hide_during_cover?: boolean;
+    /** V1.1 每章顶部"爆款标题"：{ 章节名: { line, sub } } */
+    hot_titles?: Record<string, { line: string; sub?: string }>;
+  };
   subtitles: { languages: string[]; layout: string; safe_area_check?: boolean };
   presenter?: {
     always_visible?: boolean;
@@ -65,6 +76,8 @@ export type SubItem = { id: string; start: number; end: number; zh: string; en?:
 export type VideoProps = {
   storyboard: Storyboard;
   theme: ThemeConfig;
+  /** V1.1 双色谱：奇章切换的第二套主题（可无） */
+  themeAlt?: ThemeConfig;
   layout: any;
   safeAreas: any;
   subtitles?: { items: SubItem[] };

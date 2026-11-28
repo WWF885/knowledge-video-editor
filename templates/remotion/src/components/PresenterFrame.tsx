@@ -21,6 +21,7 @@ export const PresenterFrame: React.FC<Props> = ({ scene, theme, layout, presente
   const t = frame / fps;
   const zoom = interpolate(t, [0, 3], [1.0, 1.03], { extrapolateRight: "clamp" });
   const pip = scene.visual_type === "presenter_pip";
+
   const mediaStart = Number(scene.content?.mediaStart ?? scene.start);
   const from = Math.round(mediaStart * fps);
 
@@ -47,8 +48,8 @@ export const PresenterFrame: React.FC<Props> = ({ scene, theme, layout, presente
     >
       <div
         style={{
-          width: 240,
-          height: 240,
+          width: vertical ? 220 : 260,
+          height: vertical ? 220 : 260,
           borderRadius: "50%",
           background: theme.colors.accent,
           opacity: 0.16,

@@ -3,87 +3,195 @@
   "$id": "https://github.com/WWF885/knowledge-video-editor/config/storyboard.schema.json",
   "title": "Knowledge Video Editor Storyboard",
   "type": "object",
-  "required": ["video_type", "aspect_ratio", "resolution", "theme", "cover", "navigation", "subtitles", "storyboard"],
+  "required": [
+    "video_type",
+    "aspect_ratio",
+    "resolution",
+    "theme",
+    "cover",
+    "navigation",
+    "subtitles",
+    "storyboard"
+  ],
   "additionalProperties": true,
   "properties": {
-    "video_type": { "enum": ["knowledge", "practice", "analysis", "opinion", "story", "industry"] },
-    "aspect_ratio": { "enum": ["16:9", "9:16", "1:1", "4:3", "3:4"] },
+    "video_type": {
+      "enum": [
+        "knowledge",
+        "practice",
+        "analysis",
+        "opinion",
+        "story",
+        "industry"
+      ]
+    },
+    "aspect_ratio": {
+      "enum": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:3",
+        "3:4"
+      ]
+    },
     "resolution": {
       "type": "array",
-      "items": { "type": "integer", "minimum": 480 },
+      "items": {
+        "type": "integer",
+        "minimum": 480
+      },
       "minItems": 2,
       "maxItems": 2
     },
-    "theme": { "enum": ["dark_gold", "pearl_green"] },
-    "fps": { "type": "number", "minimum": 1 },
-    "duration": { "type": "number", "minimum": 0 },
+    "theme": {
+      "enum": [
+        "dark_gold",
+        "pearl_green"
+      ]
+    },
+    "fps": {
+      "type": "number",
+      "minimum": 1
+    },
+    "duration": {
+      "type": "number",
+      "minimum": 0
+    },
     "cover": {
       "type": "object",
-      "required": ["lines", "visible_from_first_frame"],
+      "required": [
+        "lines",
+        "visible_from_first_frame"
+      ],
       "properties": {
         "lines": {
           "type": "array",
           "minItems": 1,
           "maxItems": 2,
-          "items": { "type": "string", "minLength": 1, "maxLength": 4 }
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4
+          }
         },
-        "position": { "enum": ["center", "upper_third", "left", "right"] },
-        "visible_from_first_frame": { "const": true },
-        "duration": { "type": "number", "minimum": 0.5, "maximum": 4 },
-        "emphasis_index": { "type": "integer", "minimum": 0, "maximum": 1 },
-        "export_png": { "type": "boolean" }
+        "position": {
+          "enum": [
+            "center",
+            "upper_third",
+            "left",
+            "right"
+          ]
+        },
+        "visible_from_first_frame": {
+          "const": true
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 4
+        },
+        "emphasis_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "export_png": {
+          "type": "boolean"
+        }
       }
     },
     "navigation": {
       "type": "object",
-      "required": ["enabled", "chapters"],
+      "required": [
+        "enabled",
+        "chapters"
+      ],
       "properties": {
-        "enabled": { "type": "boolean" },
+        "enabled": {
+          "type": "boolean"
+        },
         "chapters": {
           "type": "array",
           "minItems": 3,
           "maxItems": 6,
-          "items": { "type": "string", "minLength": 2, "maxLength": 6 }
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 6
+          }
         },
-        "height_ratio": { "type": "number", "maximum": 0.08 },
-        "style": { "enum": ["progress", "steps", "chapters", "timeline"] }
+        "height_ratio": {
+          "type": "number",
+          "maximum": 0.08
+        },
+        "style": {
+          "enum": [
+            "progress",
+            "steps",
+            "chapters",
+            "timeline"
+          ]
+        },
+        "hot_titles": {
+          "type": "object",
+          "description": "V1.1 每章顶部爆款标题：{章节名:{line,sub}}",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "line"
+            ],
+            "properties": {
+              "line": {
+                "type": "string"
+              },
+              "sub": {
+                "type": "string"
+              }
+            }
+          }
+        }
       }
     },
     "subtitles": {
       "type": "object",
-      "required": ["languages", "layout"],
+      "required": [
+        "languages",
+        "layout"
+      ],
       "properties": {
-        "languages": { "type": "array", "items": { "enum": ["zh", "en"] }, "minItems": 1 },
-        "layout": { "const": "chinese_above_english" },
-        "safe_area_check": { "type": "boolean" },
-        "source": { "type": "string" }
-      }
-    },
-    "presenter": {
-      "type": "object",
-      "properties": {
-        "always_visible": { "type": "boolean" },
-        "text_scale": { "type": "number" },
-        "badge": {
-          "type": "object",
-          "properties": {
-            "enabled": { "type": "boolean" },
-            "focus_x": { "type": "number" },
-            "focus_y": { "type": "number" },
-            "zoom": { "type": "number" },
-            "diameter_px": { "type": "number" },
-            "top_px": { "type": "number" },
-            "margin_px": { "type": "number" }
-          }
+        "languages": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "zh",
+              "en"
+            ]
+          },
+          "minItems": 1
+        },
+        "layout": {
+          "const": "chinese_above_english"
+        },
+        "safe_area_check": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string"
         }
       }
     },
     "audio": {
       "type": "object",
       "properties": {
-        "voice": { "type": "string" },
-        "bgm": { "type": "string" },
-        "target_lufs": { "type": "number" }
+        "voice": {
+          "type": "string"
+        },
+        "bgm": {
+          "type": "string"
+        },
+        "target_lufs": {
+          "type": "number"
+        }
       }
     },
     "storyboard": {
@@ -91,38 +199,102 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["scene_id", "start", "end", "visual_type"],
+        "required": [
+          "scene_id",
+          "start",
+          "end",
+          "visual_type"
+        ],
         "properties": {
-          "scene_id": { "type": "string", "pattern": "^S[0-9]{3,}$" },
-          "start": { "type": "number", "minimum": 0 },
-          "end": { "type": "number", "minimum": 0 },
-          "chapter": { "type": "string" },
+          "scene_id": {
+            "type": "string",
+            "pattern": "^S[0-9]{3,}$"
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "minimum": 0
+          },
+          "chapter": {
+            "type": "string"
+          },
           "avatar": {
             "type": "boolean",
             "description": "非真人镜头是否叠加右上角圆形头像，缺省 true（每个画面都要有真人）"
           },
           "visual_type": {
             "enum": [
-              "cover", "presenter", "presenter_pip", "keyword", "flow_steps", "mindmap",
-              "compare", "chart", "org_tree", "timeline", "screencast", "map",
-              "icon_story", "cards", "citation", "simulation", "broll",
-              "whiteboard", "number_roll", "causal_chain", "summary"
+              "cover",
+              "presenter",
+              "presenter_pip",
+              "keyword",
+              "flow_steps",
+              "mindmap",
+              "compare",
+              "chart",
+              "org_tree",
+              "timeline",
+              "screencast",
+              "map",
+              "icon_story",
+              "cards",
+              "citation",
+              "simulation",
+              "broll",
+              "whiteboard",
+              "number_roll",
+              "causal_chain",
+              "summary"
             ]
           },
-          "layout": { "type": "object" },
-          "content": { "type": "object" },
-          "cover_visible": { "type": "boolean" },
+          "layout": {
+            "type": "object"
+          },
+          "content": {
+            "type": "object"
+          },
+          "cover_visible": {
+            "type": "boolean"
+          },
           "animation_plan": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["time", "action"],
+              "required": [
+                "time",
+                "action"
+              ],
               "properties": {
-                "time": { "type": "number", "minimum": 0 },
-                "action": { "type": "string" },
-                "ease": { "enum": ["linear", "easeOutCubic", "easeInOutQuad", "easeInQuad", "spring"] },
-                "dur": { "type": "number", "minimum": 0, "maximum": 4 },
-                "target": { "type": ["integer", "string"] }
+                "time": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "action": {
+                  "type": "string"
+                },
+                "ease": {
+                  "enum": [
+                    "linear",
+                    "easeOutCubic",
+                    "easeInOutQuad",
+                    "easeInQuad",
+                    "spring"
+                  ]
+                },
+                "dur": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "target": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                }
               }
             }
           },
@@ -130,17 +302,76 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["at", "name"],
+              "required": [
+                "at",
+                "name"
+              ],
               "properties": {
-                "at": { "type": "number" },
-                "name": { "type": "string" },
-                "gain": { "type": "number" }
+                "at": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "gain": {
+                  "type": "number"
+                }
               }
             }
           },
-          "subtitle_ref": { "type": "array", "items": { "type": "string" } }
+          "subtitle_ref": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "presenter": {
+      "type": "object",
+      "description": "V1.1 真人头像：六向落位 + 尺寸",
+      "properties": {
+        "always_visible": {
+          "type": "boolean"
+        },
+        "badge": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "diameter_px": {
+              "type": "integer",
+              "minimum": 160,
+              "maximum": 420
+            },
+            "focus_x": {
+              "type": "number"
+            },
+            "focus_y": {
+              "type": "number"
+            },
+            "head_ratio": {
+              "type": "number"
+            },
+            "zoom": {
+              "type": "number"
+            },
+            "slot": {
+              "enum": [
+                "top_right",
+                "top_left",
+                "bottom_right",
+                "bottom_left",
+                "mid_left",
+                "mid_right"
+              ]
+            }
+          }
         }
       }
     }
-  }
+  },
+  "$comment": "V1.1 契约：新增 navigation.hot_titles、presenter.badge 六向落位、双色底交替"
 }

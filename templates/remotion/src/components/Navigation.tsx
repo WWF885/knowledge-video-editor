@@ -8,6 +8,8 @@ type Props = {
   activeIndex: number;
   layout: any;
   vertical?: boolean;
+  /** V1.1：顶部有爆款标题时导航条整体下移 */
+  topOffset?: number;
 };
 
 /**
@@ -16,7 +18,7 @@ type Props = {
  * 已完成章保留一个强调色圆点，未开始章低调处理；底部一条极细的整片进度线。
  * 尺寸：竖屏高 76、距顶 230（封面期间由父组件隐藏）；横屏高 84、距顶 20，占高 ≤8%。
  */
-export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layout, vertical }) => {
+export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layout, vertical, topOffset }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = scaleFor(layout);
@@ -55,7 +57,7 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
     <div
       style={{
         position: "absolute",
-        top: vertical ? 230 : 20,
+        top: topOffset ?? (vertical ? 230 : 20),
         left: marginX,
         right: marginX,
         height,
@@ -65,12 +67,11 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
         display: "flex",
         alignItems: "stretch",
         fontFamily: fontOf(theme),
-        background: lightTheme ? "rgba(255,255,255,0.90)" : "rgba(18,22,34,0.46)",
+        background: lightTheme ? "rgba(255,255,255,0.96)" : "rgba(16,22,32,0.82)",
         border: `1px solid ${lightTheme ? "rgba(23,60,57,0.12)" : "rgba(255,255,255,0.12)"}`,
         boxShadow: lightTheme
           ? "0 10px 24px rgba(23,60,57,0.10)"
           : "0 12px 28px rgba(0,0,0,0.34)",
-        backdropFilter: "blur(10px)",
         overflow: "hidden",
       }}
     >

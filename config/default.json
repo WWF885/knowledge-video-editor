@@ -53,10 +53,7 @@
         300,
         500
       ],
-      "hide_during_cover": true,
-      "style": "pill_floating_chip",
-      "active_indicator": "sliding_chip",
-      "progress_line": "bottom_hairline"
+      "hide_during_cover": true
     },
     "storyboard": {
       "evaluate_composition_every_s": 3,
@@ -93,7 +90,7 @@
       ]
     },
     "presenter": {
-      "$comment": "真人常驻：每个画面必须有真人；知识画面用右上角圆形头像。V1.0.2：按源片真实宽高比取景，圆内必须露出头发+全脸+双肩",
+      "$comment": "真人常驻：每个画面必须有真人；知识画面用右上角圆形头像",
       "always_visible": true,
       "badge": {
         "enabled": true,
@@ -111,17 +108,17 @@
         },
         "focus_y": 0.3,
         "focus_x": 0.58,
-        "anchor_y": 0.42,
-        "zoom": 1,
-        "zoom_semantics": "内层画面宽度/圆直径；1.0=露出头发+全脸+双肩，1.2–1.5=人物偏小时放大，>1.6=头肩特写",
-        "crop": "头发 + 全脸 + 双肩，禁止裁额头与下巴；下巴以下至少留 25% 画幅给肩颈",
+        "crop": "头发 + 全脸 + 上肩，禁止裁额头与下巴",
         "border": "3px 白色描边 + 柔和投影",
         "avoid": [
           "导航条",
           "标题",
           "知识卡片",
           "字幕"
-        ]
+        ],
+        "zoom": 1.0,
+        "anchor_y": 0.42,
+        "zoom_semantics": "内层画面宽度/圆直径；1.0=露出头发+全脸+双肩，1.2–1.5=人物偏小时放大，>1.6=头肩特写"
       },
       "text_scale": 1.12
     }

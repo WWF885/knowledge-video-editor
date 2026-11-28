@@ -2,7 +2,14 @@ import React, { CSSProperties } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig, spring } from "remotion";
 import { Scene, ThemeConfig, fontOf, scaleFor } from "./theme";
 
-type Props = { scene: Scene; theme: ThemeConfig; layout: any; vertical?: boolean };
+type Props = {
+  scene: Scene;
+  theme: ThemeConfig;
+  layout: any;
+  vertical?: boolean;
+  /** V1.1：为真人头像让位的额外内边距（由 Video 层按落位计算） */
+  avoid?: { left?: number; right?: number; bottom?: number; top?: number };
+};
 
 const T = (n: number): number => Math.round(n * 1.12);
 
@@ -34,7 +41,7 @@ const heading = (theme: ThemeConfig, size: number): CSSProperties => ({
  * 覆盖 keyword / flow_steps / compare / chart / timeline / cards / citation /
  * causal_chain / summary / mindmap / org_tree / map / icon_story / number_roll 等。
  */
-export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical }) => {
+export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, avoid }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = scaleFor(layout);
@@ -44,22 +51,33 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical })
   const appear = spring({ frame, fps, config: { damping: 200 }, durationInFrames: Math.round(0.5 * fps) });
 
   const padX = vertical ? 64 : 96;
-  // 横屏时右侧为圆形头像预留安全区
-  const padRight = vertical ? padX : padX + 344;
-  const padTop = vertical ? 528 : 176;
-  const padBottom = vertical ? 500 : 130;
+  // 横屏时右侧为圆形头像预留安全区；竖屏按头像落位动态让位
+  const padRight = (vertical ? padX : padX + 344) + (avoid?.right ?? 0);
+  const padLeft = padX + (avoid?.left ?? 0);
+  const padTop = (vertical ? 528 : 176) + (avoid?.top ?? 0);
+  const padBottom = (vertical ? 500 : 130) + (avoid?.bottom ?? 0);
   const base: CSSProperties = {
     paddingTop: padTop,
     paddingBottom: padBottom,
-    paddingLeft: padX,
+    paddingLeft: padLeft,
     paddingRight: padRight,
     fontFamily: fontOf(theme),
     color: theme.colors.text_primary,
-    background: theme.colors.background,
+    background: "transparent",
   };
 
+  // 标题自适应：按可用宽度算字号，宁可缩字号也不让最后一个字单独换行
+  const titleBase = (vertical ? 58 : 64) * (vertical ? 1 : s);
+  const resW = (layout?.resolution?.[0] ?? 1080) * (vertical ? 1 : s);
+  const titleAvail = Math.max(320, resW - padLeft - padRight - 8);
+  // 单位宽度：中文/全角按 1.02 em、ASCII 按 0.56 em；T() 会把字号再放大 1.12 倍，需一并折算
+  const estW = (t: string) =>
+    [...t].reduce((a, ch) => a + (/[\x00-\x7F]/.test(ch) ? 0.56 : 1.02), 0);
+  const titlePx = c.title
+    ? Math.max(34, Math.min(titleBase, Math.floor(titleAvail / 1.12 / Math.max(1, estW(String(c.title))))) )
+    : titleBase;
   const title = c.title ? (
-    <div style={{ ...heading(theme, (vertical ? 58 : 64) * (vertical ? 1 : s)), marginBottom: 40 }}>
+    <div style={{ ...heading(theme, titlePx), marginBottom: 40, whiteSpace: "nowrap" }}>
       {c.title}
     </div>
   ) : null;
@@ -76,11 +94,14 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical })
               <span
                 key={i}
                 style={{
-                  fontSize: T(vertical ? 76 : 88) * (vertical ? 1 : s),
+                  fontSize: T(vertical ? 82 : 92) * (vertical ? 1 : s),
                   fontWeight: 900,
                   color: i === emphasis ? theme.colors.accent : theme.colors.text_primary,
                   opacity: local,
                   transform: `translateY(${(1 - local) * 24}px)`,
+                  display: "inline-block",
+                  borderBottom: i === emphasis ? `6px solid ${theme.colors.accent}` : undefined,
+                  paddingBottom: i === emphasis ? 6 : 0,
                 }}
               >
                 {w}
@@ -98,20 +119,50 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical })
     return (
       <AbsoluteFill style={base}>
         {title}
-        <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", gap: vertical ? 18 : 26, alignItems: "stretch", flex: 1, justifyContent: "center" }}>
+        <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", gap: vertical ? 18 : 26, alignItems: "stretch", flex: 1, justifyContent: "center", position: "relative" }}>
+          {vertical ? (
+            <div
+              style={{
+                position: "absolute",
+                left: 34,
+                top: 40,
+                bottom: 40,
+                width: 2,
+                background: `linear-gradient(to bottom, ${theme.colors.accent}00, ${theme.colors.accent}66, ${theme.colors.accent}00)`,
+              }}
+            />
+          ) : null}
           {nodes.map((n, i) => {
             const local = spring({ frame: frame - Math.round(i * 0.15 * fps), fps, config: { damping: 200 }, durationInFrames: Math.round(0.36 * fps) });
             return (
-              <div key={n} style={{ ...card(theme), flex: vertical ? "0 0 auto" : 1, opacity: local, transform: `translateY(${(1 - local) * 20}px)` }}>
-                <div style={{ fontSize: T(vertical ? 22 : 24) * (vertical ? 1 : s), color: theme.colors.accent, fontWeight: 700 }}>
+              <div key={n} style={{ ...card(theme), flex: vertical ? "0 0 auto" : 1, opacity: local, transform: `translateY(${(1 - local) * 20}px)`, marginLeft: vertical ? 16 : 0, position: "relative", display: "flex", alignItems: "flex-start", gap: vertical ? 18 : 14 }}>
+                <div
+                  style={{
+                    flex: "0 0 auto",
+                    width: T(vertical ? 44 : 40),
+                    height: T(vertical ? 44 : 40),
+                    borderRadius: 12,
+                    background: `${theme.colors.accent}18`,
+                    border: `1px solid ${theme.colors.accent}66`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: T(vertical ? 22 : 20),
+                    color: theme.colors.accent,
+                    fontWeight: 800,
+                    marginTop: 2,
+                  }}
+                >
                   {String(i + 1).padStart(2, "0")}
                 </div>
-                <div style={{ ...heading(theme, (vertical ? 42 : 44) * (vertical ? 1 : s)), marginTop: 8 }}>{n}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ ...heading(theme, (vertical ? 42 : 44) * (vertical ? 1 : s)) }}>{n}</div>
                 {details[i] ? (
                   <div style={{ marginTop: 10, fontSize: T(vertical ? 24 : 24) * (vertical ? 1 : s), color: theme.colors.text_secondary, lineHeight: 1.5 }}>
                     {details[i]}
                   </div>
                 ) : null}
+                </div>
               </div>
             );
           })}
@@ -224,8 +275,13 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical })
           {cards.map((cd, i) => {
             const local = spring({ frame: frame - Math.round(i * 0.14 * fps), fps, config: { damping: 160 }, durationInFrames: Math.round(0.32 * fps) });
             return (
-              <div key={i} style={{ ...card(theme), flex: vertical ? "none" : "1 1 28%", opacity: local, transform: `scale(${0.94 + local * 0.06})` }}>
-                <div style={{ ...heading(theme, (vertical ? 34 : 36) * (vertical ? 1 : s)) }}>{cd.title}</div>
+              <div key={i} style={{ ...card(theme), flex: vertical ? "none" : "1 1 28%", opacity: local, transform: `scale(${0.94 + local * 0.06})`, borderTop: `3px solid ${theme.colors.accent}88`, position: "relative" }}>
+                <div style={{ ...heading(theme, (vertical ? 34 : 36) * (vertical ? 1 : s)) }}>
+                  <span style={{ color: theme.colors.accent, fontSize: T(vertical ? 22 : 22) * (vertical ? 1 : s), marginRight: 12 }}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  {cd.title}
+                </div>
                 <div style={{ marginTop: 12, fontSize: T(vertical ? 24 : 24) * (vertical ? 1 : s), color: theme.colors.text_secondary, lineHeight: 1.55 }}>{cd.body}</div>
               </div>
             );
@@ -281,15 +337,30 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical })
     return (
       <AbsoluteFill style={base}>
         {title}
-        <div style={{ display: "flex", flexDirection: "column", gap: 26, flex: 1, justifyContent: "center" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: vertical ? 34 : 26, flex: 1, justifyContent: "center", position: "relative" }}>
           {points.map((p, i) => {
             const local = spring({ frame: frame - Math.round(i * 0.16 * fps), fps, config: { damping: 200 }, durationInFrames: Math.round(0.36 * fps) });
             return (
-              <div key={i} style={{ display: "flex", gap: 18, alignItems: "center", opacity: local, transform: `translateX(${(1 - local) * 24}px)` }}>
-                <div style={{ color: theme.colors.accent, fontSize: T(vertical ? 32 : 32) * (vertical ? 1 : s), fontWeight: 800 }}>
+              <div key={i} style={{ display: "flex", gap: vertical ? 22 : 18, alignItems: "center", opacity: local, transform: `translateX(${(1 - local) * 24}px)` }}>
+                <div
+                  style={{
+                    flex: "0 0 auto",
+                    width: T(vertical ? 58 : 56),
+                    height: T(vertical ? 58 : 56),
+                    borderRadius: T(vertical ? 58 : 56) / 2,
+                    border: `1px solid ${theme.colors.accent}77`,
+                    background: `${theme.colors.accent}12`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: theme.colors.accent,
+                    fontSize: T(vertical ? 26 : 24),
+                    fontWeight: 800,
+                  }}
+                >
                   {String(i + 1).padStart(2, "0")}
                 </div>
-                <div style={{ fontSize: T(vertical ? 40 : 34) * (vertical ? 1 : s), color: theme.colors.text_primary, lineHeight: 1.35 }}>{p}</div>
+                <div style={{ fontSize: T(vertical ? 48 : 38) * (vertical ? 1 : s), color: theme.colors.text_primary, lineHeight: 1.35, fontWeight: 600 }}>{p}</div>
               </div>
             );
           })}

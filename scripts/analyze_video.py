@@ -119,7 +119,7 @@ def presenter_hint(path: str, t: float) -> dict:
         def skin(p):
             r_, g_, b_ = p
             return (r_ > 95 and g_ > 40 and b_ > 20
-                    and max(r_, g_, b_) - min(r_, g_, b_) > 15 and r_ > g and r_ > b)
+                    and max(r_, g_, b_) - min(r_, g_, b_) > 15 and r_ > g_ and r_ > b_)
 
         left = right = 0
         step = 4

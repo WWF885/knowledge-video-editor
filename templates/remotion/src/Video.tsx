@@ -1,22 +1,27 @@
 import React from "react";
 import { AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import { Backdrop } from "./components/Backdrop";
+import { ChapterCut } from "./components/ChapterCut";
 import { Cover } from "./components/Cover";
+import { HotTitle } from "./components/HotTitle";
 import { Navigation } from "./components/Navigation";
 import { PresenterBadge } from "./components/PresenterBadge";
 import { PresenterFrame } from "./components/PresenterFrame";
 import { SubtitleLine } from "./components/Subtitles";
 import { VisualScene } from "./components/VisualScene";
-import { Scene, VideoProps } from "./components/theme";
+import { Scene, ThemeConfig, VideoProps } from "./components/theme";
 
 const sceneComponent = (
   scene: Scene,
   props: VideoProps,
-  vertical: boolean
+  vertical: boolean,
+  theme: ThemeConfig,
+  avoid?: { left?: number; right?: number; bottom?: number; top?: number }
 ): React.ReactNode => {
   if (scene.visual_type === "cover") {
     return (
       <Cover
-        theme={props.theme}
+        theme={theme}
         lines={scene.content?.title_lines ?? props.storyboard.cover.lines}
         emphasisIndex={props.storyboard.cover.emphasis_index ?? 1}
         vertical={vertical}
@@ -29,88 +34,219 @@ const sceneComponent = (
     return (
       <PresenterFrame
         scene={scene}
-        theme={props.theme}
+        theme={theme}
         layout={props.layout}
         presenterVideo={props.presenterVideo}
         vertical={vertical}
       />
     );
   }
-  if (scene.visual_type === "broll" || scene.visual_type === "screencast") {
-    // 有素材时用素材铺满；无素材时退回通用信息画面，避免黑屏。
-    return <VisualScene scene={scene} theme={props.theme} layout={props.layout} vertical={vertical} />;
-  }
-  return <VisualScene scene={scene} theme={props.theme} layout={props.layout} vertical={vertical} />;
+  return <VisualScene scene={scene} theme={theme} layout={props.layout} vertical={vertical} avoid={avoid} />;
 };
 
 export const isFullPresenter = (scene: Scene): boolean =>
   scene.visual_type === "presenter" || scene.visual_type === "presenter_pip";
 
+/** V1.1 头像落位：按画面类型挑"更空的角"，同侧连续时自动交替。 */
+export const autoBadgeSlot = (scene: Scene, idx: number): string => {
+  if (scene.content?.badge_slot) return String(scene.content.badge_slot);
+  const vt = scene.visual_type;
+  const odd = idx % 2 === 1;
+  // 大字型画板：中间留给大字，头像去底部空白
+  if (vt === "keyword" || vt === "number_roll") return odd ? "bottom_left" : "bottom_right";
+  // 有标题+卡片/步骤的画板：头像走中段侧位，内容横向让位，右侧不再空一大块
+  if (vt === "cards" || vt === "summary" || vt === "flow_steps" || vt === "compare" || vt === "timeline" || vt === "table")
+    return odd ? "mid_left" : "mid_right";
+  if (vt === "chart") return odd ? "mid_left" : "mid_right";
+  return odd ? "top_left" : "top_right";
+};
+
+/** 头像占位换算成内容区让位量。 */
+/**
+ * 头像占位换算成内容区让位量。
+ * V1.1 修订：只有"中段左右"（与画板同高）才需要给内容让位；
+ * 顶部/底部落位在画板带之外，让位反而把内容挤到一边，画面失衡。
+ */
+export const avoidOf = (slot: string, d: number): { left?: number; right?: number; bottom?: number } => {
+  if (slot === "mid_left") return { left: d + 20 };
+  if (slot === "mid_right") return { right: d + 20 };
+  return {};
+};
+
+const isLight = (hex: string): boolean => {
+  const h = (hex ?? "").replace("#", "");
+  if (h.length < 6) return false;
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+};
+
 export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
   const sb = props.storyboard;
-  const { fps } = useVideoConfig();
+  const fps = useVideoConfig().fps;
   const frame = useCurrentFrame();
   const vertical = sb.aspect_ratio === "9:16";
   const t = frame / fps;
 
   const coverEnd = sb.storyboard[0]?.end ?? sb.cover.duration ?? 2;
   const navEnabled = Boolean(sb.navigation?.enabled);
-  const showNav = navEnabled && t >= coverEnd + 0.3;
+  const chapters = sb.navigation?.chapters ?? [];
+  const hotTitles = sb.navigation?.hot_titles ?? {};
+  const hasHot = Object.keys(hotTitles).length > 0;
+  const showNav = navEnabled && t >= coverEnd + 0.3 && chapters.length >= 3;
+
+  const chIdx = (chapter?: string) => Math.max(0, chapters.indexOf(chapter ?? (chapters[0] ?? "")));
+  /** V1.1 双色谱：奇章换第二套主题（浅色高级色），偶章回到主色 */
+  const themeOf = (i: number) => (props.themeAlt && i % 2 === 1 ? props.themeAlt : props.theme);
 
   const activeScene = sb.storyboard.find((s) => t >= s.start && t < s.end) ?? sb.storyboard[sb.storyboard.length - 1];
-  const chapters = sb.navigation?.chapters ?? [];
-  const activeIdx = Math.max(0, chapters.indexOf(activeScene?.chapter ?? chapters[0]));
+  const activeIdx = chIdx(activeScene?.chapter);
+  const activeTheme = themeOf(activeIdx);
 
-  // 封面期间不出现字幕：只保留封面结束之后的句
   const subs = (props.subtitles?.items ?? []).filter((it) => it.start >= coverEnd - 0.05);
 
+  const D = Number(sb.presenter?.badge?.diameter_px ?? (vertical ? 300 : 336));
+
+  // 章边界（用于双色底切换与转场）
+  const ranges = chapters
+    .map((c) => {
+      const scenes = sb.storyboard.filter((s) => s.chapter === c && s.visual_type !== "cover");
+      if (!scenes.length) return null;
+      return { chapter: c, start: Math.min(...scenes.map((s) => s.start)), end: Math.max(...scenes.map((s) => s.end)) };
+    })
+    .filter(Boolean) as Array<{ chapter: string; start: number; end: number }>;
+
+  const navTop = hasHot ? (vertical ? 382 : 126) : undefined;
+
   return (
-    <AbsoluteFill style={{ backgroundColor: props.theme.colors.background }}>
-      {sb.storyboard.map((scene) => {
+    <AbsoluteFill style={{ backgroundColor: activeTheme.colors.background }}>
+      {/* 底：主色常驻（偶章） */}
+      <Backdrop theme={props.theme} variant={0} fadeIn={false} />
+
+      {/* 奇章：第二套高级色淡入（有 themeAlt 时整主题切换，否则只换底色） */}
+      {ranges.map((r, i) =>
+        i % 2 === 1 ? (
+          <Sequence
+            key={`bg-${r.chapter}`}
+            from={Math.round(r.start * fps)}
+            durationInFrames={Math.max(1, Math.round((r.end - r.start) * fps))}
+          >
+            <Backdrop theme={props.themeAlt ?? props.theme} variant={props.themeAlt ? 0 : 1} fadeIn fadeOut />
+          </Sequence>
+        ) : null
+      )}
+
+      {sb.storyboard.map((scene, idx) => {
         const from = Math.round(scene.start * fps);
         const dur = Math.max(1, Math.round((scene.end - scene.start) * fps));
+        const slot = autoBadgeSlot(scene, idx);
+        const avoid = avoidOf(slot, D);
+        const th = themeOf(chIdx(scene.chapter));
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur} name={scene.scene_id}>
-            {sceneComponent(scene, props, vertical)}
+            {sceneComponent(scene, props, vertical, th, avoid)}
             {isFullPresenter(scene) || scene.visual_type === "cover" ? null : (
               <PresenterBadge
                 src={props.presenterVideo ?? ""}
                 startFrom={Math.round(Number(scene.content?.mediaStart ?? scene.start) * fps)}
-                theme={props.theme}
+                theme={th}
                 vertical={vertical}
                 focus={Number(sb.presenter?.badge?.focus_y ?? 0.33)}
                 focusX={Number(sb.presenter?.badge?.focus_x ?? 0.55)}
                 headRatio={Number(sb.presenter?.badge?.head_ratio ?? 0.30)}
-                zoom={
-                  sb.presenter?.badge?.zoom == null
-                    ? undefined
-                    : Number(sb.presenter?.badge?.zoom)
-                }
+                zoom={sb.presenter?.badge?.zoom == null ? undefined : Number(sb.presenter?.badge?.zoom)}
                 srcAspect={Number(props.presenterAspect ?? 0.5625)}
+                size={D}
+                slot={slot}
               />
             )}
           </Sequence>
         );
       })}
 
-      {showNav && chapters.length >= 3 ? (
+      {/* 章节切换：一束光扫过 */}
+      {ranges.map((r, i) =>
+        i > 0 ? (
+          <Sequence key={`cut-${r.chapter}`} from={Math.round(r.start * fps)} durationInFrames={Math.round(0.5 * fps)}>
+            <ChapterCut theme={themeOf(i)} vertical={vertical} />
+          </Sequence>
+        ) : null
+      )}
+
+      {showNav ? (
         <Sequence from={0} durationInFrames={Number.MAX_SAFE_INTEGER}>
           <Navigation
-            theme={props.theme}
+            theme={activeTheme}
             chapters={chapters}
             activeIndex={Math.min(activeIdx, chapters.length - 1)}
             layout={props.layout}
             vertical={vertical}
+            topOffset={navTop}
           />
         </Sequence>
       ) : null}
 
+      {/* 顶部柔光：让艺术大字在真人画面上也稳（浅色章用柔白、深色章用柔暗） */}
+      {hasHot ? (
+        <Sequence from={0} durationInFrames={Number.MAX_SAFE_INTEGER}>
+          <AbsoluteFill
+            style={{
+              height: vertical ? 470 : 300,
+              background: isLight(activeTheme.colors.background)
+                ? "linear-gradient(to bottom, rgba(250,247,240,0.92) 0%, rgba(250,247,240,0.54) 52%, rgba(250,247,240,0) 100%)"
+                : "linear-gradient(to bottom, rgba(4,10,9,0.62) 0%, rgba(4,10,9,0.28) 52%, rgba(4,10,9,0) 100%)",
+              pointerEvents: "none",
+            }}
+          />
+        </Sequence>
+      ) : null}
+
+      {/* 爆款标题：每章开头 3.2 秒 */}
+      {hasHot
+        ? ranges.map((r, i) => {
+            const ht = hotTitles[r.chapter];
+            if (!ht) return null;
+            // 爆款标题只压在"知识画板"上：若章首是真人全屏镜，就顺延到本章第一块画板
+            const board = sb.storyboard
+              .filter((x) => x.chapter === r.chapter && x.visual_type !== "presenter" && x.visual_type !== "cover")
+              .sort((a, b) => a.start - b.start)[0];
+            // 本章没有画板（全是真人镜）时，仍给一条短标题压在顶部留白区
+            if (!board) {
+              return (
+                <Sequence key={`hot-${r.chapter}`} from={Math.round((r.start + 0.2) * fps)} durationInFrames={Math.round(2.4 * fps)}>
+                  <HotTitle theme={themeOf(i)} line={ht.line} sub={ht.sub} index={i + 1} total={ranges.length} vertical={vertical} layout={props.layout} />
+                </Sequence>
+              );
+            }
+            const hotFrom = Math.max(r.start + 0.15, board.start + 0.08);
+            const hotDur = Math.min(3.2, Math.max(1.6, board.end - hotFrom));
+            return (
+              <Sequence
+                key={`hot-${r.chapter}`}
+                from={Math.round(hotFrom * fps)}
+                durationInFrames={Math.round(hotDur * fps)}
+              >
+                <HotTitle
+                  theme={themeOf(i)}
+                  line={ht.line}
+                  sub={ht.sub}
+                  index={i + 1}
+                  total={ranges.length}
+                  vertical={vertical}
+                  layout={props.layout}
+                />
+              </Sequence>
+            );
+          })
+        : null}
+
       {subs.map((item) => {
         const from = Math.round(item.start * fps);
         const dur = Math.max(1, Math.round((item.end - item.start) * fps));
+        const ri = ranges.findIndex((r) => item.start >= r.start - 0.2 && item.start < r.end);
+        const th = themeOf(ri < 0 ? 0 : ri);
         return (
           <Sequence key={item.id} from={from} durationInFrames={dur} name={item.id}>
-            <SubtitleLine item={item} theme={props.theme} layout={props.layout} vertical={vertical} />
+            <SubtitleLine item={item} theme={th} layout={props.layout} vertical={vertical} />
           </Sequence>
         );
       })}

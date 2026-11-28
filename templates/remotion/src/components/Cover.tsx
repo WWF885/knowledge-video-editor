@@ -16,7 +16,7 @@ type Props = {
 /**
  * 首帧即封面（V1.0.3）。
  * 底：原视频画面（轻推 + 压暗/提亮蒙层）；
- * 面：两行超大艺术字，每行 ≤ 4 字，逐行拟合到"刚好铺满不越界"；
+ * 面：两行超大艺术字，每行 ≤ 4 字，尽可能大但不超出画面；
  * 封面期间不出现任何其他文字（字幕由 Video 层在封面段过滤）。
  */
 export const Cover: React.FC<Props> = ({
@@ -57,7 +57,11 @@ export const Cover: React.FC<Props> = ({
             src={videoSrc}
             startFrom={startFrom}
             muted
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+            }}
           />
         </AbsoluteFill>
       ) : null}

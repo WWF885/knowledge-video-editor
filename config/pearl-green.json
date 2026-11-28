@@ -1,10 +1,18 @@
 {
   "id": "pearl_green",
   "name": "珍珠墨绿",
-  "use_for": ["成长", "认知", "文旅", "教育", "生活方式", "情感"],
+  "use_for": [
+    "成长",
+    "认知",
+    "文旅",
+    "教育",
+    "生活方式",
+    "情感"
+  ],
   "colors": {
     "background": "#F5F2EB",
-    "surface": "#E4E8E5",
+    "background_alt": "#EDF2EE",
+    "surface": "#E3E7E4",
     "deep": "#173C39",
     "accent": "#A17E45",
     "text_primary": "#173C39",
@@ -19,16 +27,39 @@
     "card_radius_px": 18,
     "shadow": "0 12px 32px rgba(23,60,57,0.12)",
     "forbid_pure_black": true,
-    "forbid_pure_white": true
+    "forbid_pure_white": true,
+    "dual_palette": "两套底色按章节交替：暖米白 ↔ 冷雾绿，均避纯白"
   },
   "typography": {
     "font_family": "Source Han Serif SC, Noto Serif SC, Songti SC, Source Han Sans SC, sans-serif",
-    "title_px": { "horizontal": 128, "vertical": 100 },
-    "chapter_px": { "horizontal": 72, "vertical": 66 },
-    "point_px": { "horizontal": 52, "vertical": 46 },
-    "body_px": { "horizontal": 32, "vertical": 30 },
-    "caption_px": { "horizontal": 22, "vertical": 20 },
-    "subtitle_zh_px": { "horizontal": 54, "vertical": 50 },
-    "subtitle_en_px": { "horizontal": 34, "vertical": 31 }
+    "title_px": {
+      "horizontal": 128,
+      "vertical": 100
+    },
+    "chapter_px": {
+      "horizontal": 72,
+      "vertical": 66
+    },
+    "point_px": {
+      "horizontal": 52,
+      "vertical": 46
+    },
+    "body_px": {
+      "horizontal": 32,
+      "vertical": 30
+    },
+    "caption_px": {
+      "horizontal": 22,
+      "vertical": 20
+    },
+    "subtitle_zh_px": {
+      "horizontal": 54,
+      "vertical": 50
+    },
+    "subtitle_en_px": {
+      "horizontal": 34,
+      "vertical": 31
+    },
+    "hot_title_font": "Noto Serif CJK SC, Source Han Serif SC, Songti SC, serif"
   }
 }

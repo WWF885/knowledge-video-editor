@@ -84,8 +84,9 @@ def build_filter(segs, audio_opts, process_audio=True) -> tuple:
     vin = "".join(f"[v{i}]" for i in range(n))
     ain = "".join(f"[a{i}]" for i in range(n))
     parts = vparts + aparts
-    parts.append(f"{vin}concat=n={n}:v=1:a=0[vcat]")
-    parts.append(f"{ain}concat=n={n}:v=1:a=1[vout0][aout0]")
+    # concat 要求音视频输入交替：[v0][a0][v1][a1]…
+    interleaved = "".join(f"[v{i}][a{i}]" for i in range(n))
+    parts.append(f"{interleaved}concat=n={n}:v=1:a=1[vout0][aout0]")
     if process_audio:
         chain = [f"highpass=f={audio_opts['highpass_hz']}"]
         if audio_opts["denoise"]["enabled"]:

@@ -46,7 +46,7 @@ def call(script, args, log, fatal=True, quiet=True) -> int:
 
 
 def split_cover(title: str):
-    """把标题压成 ≤2 行、每行 ≤4 字。"""
+    """把标题压成 ≤2 行、每行 ≤4 字的封面。"""
     clean = "".join(ch for ch in title if ch.strip())
     if len(clean) <= 4:
         return [clean]
