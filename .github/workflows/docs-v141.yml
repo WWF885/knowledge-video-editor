@@ -1,0 +1,51 @@
+name: docs-v141
+on:
+  push:
+    paths:
+      - '.github/workflows/docs-v141.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply V1.4.1 doc patches
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          sk = pathlib.Path('SKILL.md')
+          s = sk.read_text(encoding='utf-8')
+          s = s.replace('version: 1.4.0', 'version: 1.4.1', 1)
+          old12 = '12. **圆形头像取景与位置三条铁律。**（a）圆内必须同时露出**头发（含发顶的全额余量）+ 完整五官与下巴 + 双肩**；'
+          new12 = '12. **圆形头像取景与位置三条铁律。**（a）圆内与竖方框内都必须同时露出**头发（含发顶的全额余量）+ 完整五官与下巴 + 双肩**（V1.4.1：方框也按人脸竖裁，不再显示整幅缩略）；'
+          if old12 in s:
+              s = s.replace(old12, new12, 1)
+          sk.write_text(s, encoding='utf-8')
+
+          rf = pathlib.Path('references/07_视觉组件使用规范.md')
+          s = rf.read_text(encoding='utf-8')
+          s = s.replace('## 5F 头像双形态（V1.3 · 满框 + 随机切换）', '## 5F 头像双形态（V1.4.1 · 人脸竖裁 + 随机切换）', 1)
+          s = s.replace('**取景**：头部占框高 **72%**，头发顶端留 6% 窗头，其余给肩颈', '**取景**（V1.4.1）：两种形态同算法，头发顶端留 6% 窗头，其余给肩颈', 1)
+          s = s.replace('目标头高圆框 **72%**、方框 **62%**。', '目标头高圆框 **72%**、方框 **62%**。', 1)
+          s = s.replace('| `rect` 竖圆角方框 | 宽 234 × 高约 413（=234/源片宽高比），圆角 17 | 整幅原画面等比例缩小（不裁脸），像"监控小窗" |', '| `rect` 竖圆角方框 | 宽 234 × 高约 413（=234/源片宽高比），圆角 17 | 人脸竖裁窗口（V1.4.1），发顶留 6%、头占框高 62%、露双肩，像"竖屏小窗" |', 1)
+          bad = '- **方框必须是整幅等比缩略**：`zoom=1`、取景窗口占满全片、不按人脸落位（旧版裁脸版已废弃）；'
+          good = '- **两种形态共用一套人脸取景**（V1.4.1 起）：都按 `focus_x/focus_y/head_ratio` 定窗口，发顶留 6% 窗头；差别只在目标头高——圆框 72%、方框 62%（方框更窄，留出肩线呼吸）；\n- 方框横向按脸中心对齐并夹在 `[0, 1-window]` 内，窗口绝不越出原片边界；旧版"整幅等比缩略"（框里一张整屋小照片）已废弃；'
+          if bad in s:
+              s = s.replace(bad, good, 1)
+          rf.write_text(s, encoding='utf-8')
+
+          rd = pathlib.Path('README.md')
+          s = rd.read_text(encoding='utf-8')
+          s = s.replace('- 头像双形态：`circle` 圆形满框（头部占框高 72%）、`rect` 竖窗整幅等比缩略（234×413，不裁脸）。', '- 头像双形态：均已按人脸取景（V1.4.1）——`circle` 圆形满框（头占框高 72%）、`rect` 竖窗（234×413，头占框高 62%），方框内同样露发顶、五官、双肩。', 1)
+          rd.write_text(s, encoding='utf-8')
+          print('patched')
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "WWF885"
+          git config user.email "WWF885@users.noreply.github.com"
+          git add SKILL.md references README.md
+          git commit -m "docs(V1.4.1): 同步 SKILL.md / 07 / README 的方框竖裁规则" || echo "nothing to commit"
+          git push
