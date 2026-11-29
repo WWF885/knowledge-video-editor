@@ -1,7 +1,7 @@
 # Knowledge Video Editor · 知识型口播智能剪辑
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](VERSION)
 
 > 一段没剪过的口播视频进去，一条能直接发布的知识型成片出来。
 > 让知识看得见，让逻辑更清晰，让观看不枯燥。
@@ -120,6 +120,18 @@ examples/              4 类导演计划示例
 
 MIT © 2026 WWF885
 
+
+## V1.4.0 更新（音效库 · 三式转场 · 布局驱动头像 · 常驻爆款标题）
+
+- 音效库：6 个 CC0 合成音 + `scripts/add_sfx.py` 自动排点，密度"同 10s ≤3 个、最小间隔 2.6s"，混音后 loudnorm 到 -16 LUFS。
+- 章节转场：`ChapterCut` 三式轮换（色块横扫 / 压暗刻度 / 上下挤压），单次 0.45s。
+- 头像双形态：`circle` 圆形满框（头部占框高 72%）、`rect` 竖窗整幅等比缩略（234×413，不裁脸）。
+- **布局驱动落位（V1.4）**：`components/badgePlan.ts` 先估该镜文字外框，再对候选位做碰撞检测，压到字就换位或换形；密集画板走侧位、稀疏大字走四角。
+- 爆款标题常驻导航条上方，换章重擦入；头像延后 0.55s 入场，让文字先落位。
+- 片尾关注卡默认关闭（`storyboard.ending.enabled=false`），禁止编造下一期预告。
+- 长片分段渲染的静音轨拼接坑与正确姿势，见 SKILL.md「分段渲染与拼接」。
+
+详见 `V1.3变更说明.md`（V1.3 四项增强）与 `V1.4变更说明.md`（布局落位与同步修复）。
 
 ## V1.2.0 更新（爆款标题 · 双色谱 · 六向落位）
 

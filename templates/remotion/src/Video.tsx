@@ -3,9 +3,11 @@ import { AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig } from "remotio
 import { Backdrop } from "./components/Backdrop";
 import { ChapterCut } from "./components/ChapterCut";
 import { Cover } from "./components/Cover";
+import { EndingCard } from "./components/EndingCard";
 import { HotTitle } from "./components/HotTitle";
 import { Navigation } from "./components/Navigation";
 import { PresenterBadge } from "./components/PresenterBadge";
+import { planBadges } from "./components/badgePlan";
 import { PresenterFrame } from "./components/PresenterFrame";
 import { SubtitleLine } from "./components/Subtitles";
 import { VisualScene } from "./components/VisualScene";
@@ -27,6 +29,30 @@ const sceneComponent = (
         vertical={vertical}
         videoSrc={props.presenterVideo}
         startFrom={0}
+      />
+    );
+  }
+  if (scene.visual_type === "ending") {
+    if (props.storyboard.ending?.enabled === false) return null;
+    const e = scene.content ?? {};
+    return (
+      <EndingCard
+        theme={theme}
+        vertical={vertical}
+        width={props.layout?.resolution?.[0] ?? 1080}
+        nextTitle={e.next_title}
+        nextSub={e.next_sub}
+        name={e.name}
+        tagline={e.tagline}
+        follow={e.follow}
+        progress={e.progress}
+        videoSrc={props.presenterVideo}
+        startFrom={Math.round(Number(e.mediaStart ?? scene.start - 2) * 30)}
+        focus={Number(props.storyboard.presenter?.badge?.focus_y ?? 0.33)}
+        focusX={Number(props.storyboard.presenter?.badge?.focus_x ?? 0.55)}
+        headRatio={Number(props.storyboard.presenter?.badge?.head_ratio ?? 0.30)}
+        srcAspect={Number(props.presenterAspect ?? 0.5625)}
+        slot={String(e.badge_slot ?? "mid_left")}
       />
     );
   }
@@ -59,6 +85,17 @@ export const autoBadgeSlot = (scene: Scene, idx: number): string => {
     return odd ? "mid_left" : "mid_right";
   if (vt === "chart") return odd ? "mid_left" : "mid_right";
   return odd ? "top_left" : "top_right";
+};
+
+/** V1.3 头像形态：卡片型画板用"竖圆角方框"（访谈小窗感），大字/图表型用圆，单镜可用 content.badge_shape 覆盖。 */
+export const badgeShapeOf = (scene: Scene, idx = 0): "circle" | "rect" => {
+  const forced = scene.content?.badge_shape;
+  if (forced === "circle" || forced === "rect") return forced;
+  // V1.3：圆框 / 方框"随机"切换——用 scene_id + 序号做确定性伪随机，
+  // 保证同一条片子每次渲出来一样，不会因为重渲而跳变。
+  let h = idx * 131;
+  for (const ch of String(scene.scene_id)) h = (h * 31 + ch.charCodeAt(0)) % 100003;
+  return h % 2 === 0 ? "circle" : "rect";
 };
 
 /** 头像占位换算成内容区让位量。 */
@@ -105,6 +142,7 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
   const subs = (props.subtitles?.items ?? []).filter((it) => it.start >= coverEnd - 0.05);
 
   const D = Number(sb.presenter?.badge?.diameter_px ?? (vertical ? 300 : 336));
+  const badgeAspect = Number(props.presenterAspect ?? 0.5625);
 
   // 章边界（用于双色底切换与转场）
   const ranges = chapters
@@ -114,6 +152,9 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
       return { chapter: c, start: Math.min(...scenes.map((s) => s.start)), end: Math.max(...scenes.map((s) => s.end)) };
     })
     .filter(Boolean) as Array<{ chapter: string; start: number; end: number }>;
+
+  // V1.4 头像计划：先估文字占位，再决定"圆/方 + 落位"，保证不压字且不三连同形
+  const badgePlans = planBadges(sb.storyboard, D, badgeAspect, vertical);
 
   const navTop = hasHot ? (vertical ? 382 : 126) : undefined;
 
@@ -138,13 +179,16 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
       {sb.storyboard.map((scene, idx) => {
         const from = Math.round(scene.start * fps);
         const dur = Math.max(1, Math.round((scene.end - scene.start) * fps));
-        const slot = autoBadgeSlot(scene, idx);
-        const avoid = avoidOf(slot, D);
+        const plan = badgePlans[idx];
+        const slot = plan?.slot ?? autoBadgeSlot(scene, idx);
+        const shape = plan?.shape ?? badgeShapeOf(scene, idx);
+        const boxW = shape === "rect" ? Math.round(D * 0.78) : D;
+        const avoid = plan?.avoid ?? avoidOf(slot, boxW);
         const th = themeOf(chIdx(scene.chapter));
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur} name={scene.scene_id}>
             {sceneComponent(scene, props, vertical, th, avoid)}
-            {isFullPresenter(scene) || scene.visual_type === "cover" ? null : (
+            {isFullPresenter(scene) || scene.visual_type === "cover" || scene.visual_type === "ending" ? null : (
               <PresenterBadge
                 src={props.presenterVideo ?? ""}
                 startFrom={Math.round(Number(scene.content?.mediaStart ?? scene.start) * fps)}
@@ -157,6 +201,8 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
                 srcAspect={Number(props.presenterAspect ?? 0.5625)}
                 size={D}
                 slot={slot}
+                shape={shape}
+                delayFrames={Math.round(0.55 * fps)}
               />
             )}
           </Sequence>
@@ -166,8 +212,8 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
       {/* 章节切换：一束光扫过 */}
       {ranges.map((r, i) =>
         i > 0 ? (
-          <Sequence key={`cut-${r.chapter}`} from={Math.round(r.start * fps)} durationInFrames={Math.round(0.5 * fps)}>
-            <ChapterCut theme={themeOf(i)} vertical={vertical} />
+          <Sequence key={`cut-${r.chapter}`} from={Math.round(r.start * fps)} durationInFrames={Math.round(0.45 * fps)}>
+            <ChapterCut theme={themeOf(i)} vertical={vertical} variant={i} dur={0.45} />
           </Sequence>
         ) : null
       )}
@@ -192,7 +238,7 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
             style={{
               height: vertical ? 470 : 300,
               background: isLight(activeTheme.colors.background)
-                ? "linear-gradient(to bottom, rgba(250,247,240,0.92) 0%, rgba(250,247,240,0.54) 52%, rgba(250,247,240,0) 100%)"
+                ? "linear-gradient(to bottom, rgba(250,247,240,0.97) 0%, rgba(250,247,240,0.72) 54%, rgba(250,247,240,0) 100%)"
                 : "linear-gradient(to bottom, rgba(4,10,9,0.62) 0%, rgba(4,10,9,0.28) 52%, rgba(4,10,9,0) 100%)",
               pointerEvents: "none",
             }}
@@ -200,43 +246,28 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
         </Sequence>
       ) : null}
 
-      {/* 爆款标题：每章开头 3.2 秒 */}
+      {/* 爆款标题：V1.4 常驻——固定在导航条上方空白带，随章节切换重新擦入 */}
       {hasHot
-        ? ranges.map((r, i) => {
-            const ht = hotTitles[r.chapter];
+        ? (() => {
+            const chName = activeScene?.chapter ?? chapters[0];
+            const ht = hotTitles[chName];
             if (!ht) return null;
-            // 爆款标题只压在"知识画板"上：若章首是真人全屏镜，就顺延到本章第一块画板
-            const board = sb.storyboard
-              .filter((x) => x.chapter === r.chapter && x.visual_type !== "presenter" && x.visual_type !== "cover")
-              .sort((a, b) => a.start - b.start)[0];
-            // 本章没有画板（全是真人镜）时，仍给一条短标题压在顶部留白区
-            if (!board) {
-              return (
-                <Sequence key={`hot-${r.chapter}`} from={Math.round((r.start + 0.2) * fps)} durationInFrames={Math.round(2.4 * fps)}>
-                  <HotTitle theme={themeOf(i)} line={ht.line} sub={ht.sub} index={i + 1} total={ranges.length} vertical={vertical} layout={props.layout} />
-                </Sequence>
-              );
-            }
-            const hotFrom = Math.max(r.start + 0.15, board.start + 0.08);
-            const hotDur = Math.min(3.2, Math.max(1.6, board.end - hotFrom));
             return (
-              <Sequence
-                key={`hot-${r.chapter}`}
-                from={Math.round(hotFrom * fps)}
-                durationInFrames={Math.round(hotDur * fps)}
-              >
+              <Sequence from={Math.round((coverEnd + 0.3) * fps)} durationInFrames={Number.MAX_SAFE_INTEGER}>
                 <HotTitle
-                  theme={themeOf(i)}
+                  key={`hot-${chName}`}
+                  theme={activeTheme}
                   line={ht.line}
                   sub={ht.sub}
-                  index={i + 1}
-                  total={ranges.length}
+                  index={chIdx(chName) + 1}
+                  total={chapters.length}
                   vertical={vertical}
                   layout={props.layout}
+                  persist
                 />
               </Sequence>
             );
-          })
+          })()
         : null}
 
       {subs.map((item) => {

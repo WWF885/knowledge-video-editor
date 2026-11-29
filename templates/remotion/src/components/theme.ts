@@ -64,6 +64,8 @@ export type Storyboard = {
     hot_titles?: Record<string, { line: string; sub?: string }>;
   };
   subtitles: { languages: string[]; layout: string; safe_area_check?: boolean };
+  /** V1.3 片尾关注卡开关：默认不出；出则 next_title 必须是用户已确认的下一期选题 */
+  ending?: { enabled?: boolean };
   presenter?: {
     always_visible?: boolean;
     badge?: { enabled?: boolean; focus_x?: number; focus_y?: number; head_ratio?: number; zoom?: number; diameter_px?: number; top_px?: number; margin_px?: number };

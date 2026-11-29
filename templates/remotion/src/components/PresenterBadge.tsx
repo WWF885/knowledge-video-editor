@@ -29,6 +29,10 @@ type Props = {
   slot?: string;
   /** 圆内是否需要强调色细环 */
   ring?: boolean;
+  /** V1.3 头像形态：circle 圆形 / rect 竖圆角方框（访谈小窗感） */
+  shape?: "circle" | "rect";
+  /** V1.4 入场延迟：先让文字落位，头像随后浮出 */
+  delayFrames?: number;
 };
 
 /**
@@ -54,38 +58,48 @@ export const PresenterBadge: React.FC<Props> = ({
   top,
   slot = "top_right",
   ring = true,
+  shape = "circle",
+  delayFrames = 0,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (!src) return null;
 
   const D = size ?? (vertical ? 248 : 300);
+  const aspect = Math.max(0.3, srcAspect);
+  // 形态：圆形按 D 定框、取景放大到"满框"；
+  // 方形窗 = 原画面等比缩小的完整缩略（不裁不放大），框宽 0.78D，框高按源片比例推出
+  const rect = shape === "rect";
+  const frameW = rect ? Math.round(D * 0.78) : D;
+  const frameH = rect ? Math.round(frameW / aspect) : D;
+  const radius = rect ? Math.round(D * 0.055) : "50%";
   const m = margin ?? (vertical ? 48 : 52);
   const t0 = top ?? (vertical ? 508 : 168);
 
-  const aspect = Math.max(0.3, srcAspect);
+  // 圆形：取景放大到"满框"（头部占框高 72%）
+  const targetHeadFill = 0.72;
+  const neededWindow = Math.min(1, headRatio / targetHeadFill);
+  const autoZoom = 1 / Math.max(0.01, neededWindow);
+  const z = rect ? 1 : Math.max(1, zoom ?? autoZoom);
+  const windowFrac = rect ? 1 : Math.min(1, 1 / z);
 
-  // 目标：头部占圆直径 55%；窗口高度 = 源片高度的 windowFrac。
-  // windowFrac 最大到整幅宽（aspect），所以 zoom 不会 < 1 —— 保证不越出原片内容。
-  const targetHeadFill = 0.58;
-  const neededWindow = headRatio / targetHeadFill;
-  const z = Math.max(1, zoom ?? aspect / Math.min(neededWindow, aspect));
-  const windowFrac = Math.min(1, aspect / z);
+  const innerH = frameH * z;
+  const innerW = innerH * aspect;
 
-  const innerW = D * z;
-  const innerH = innerW / aspect;
-
-  // 头发顶部留 6% 窗口，其余给肩颈；再夹到原片边界内
+  // 方形窗显示整幅原画面：窗口 = 全片，直接铺满，不做脸部落位
   const headTop = focus - headRatio / 2;
   const topPad = 0.06 * windowFrac;
   const maxStart = Math.max(0, 1 - windowFrac);
-  const start = Math.min(Math.max(0, headTop - topPad), maxStart);
+  const start = rect ? 0 : Math.min(Math.max(0, headTop - topPad), maxStart);
 
-  const left = D / 2 - focusX * innerW;
-  const offsetTop = -start * innerH;
+  const left = rect ? 0 : frameW / 2 - focusX * innerW;
+  const offsetTop = rect ? 0 : -start * innerH;
 
-  const enter = spring({
-    frame,
+  const localFrame = frame - Math.max(0, delayFrames);
+  const enter = localFrame <= 0
+    ? 0
+    : spring({
+    frame: localFrame,
     fps,
     config: { damping: 200 },
     durationInFrames: Math.round(0.4 * fps),
@@ -126,9 +140,9 @@ export const PresenterBadge: React.FC<Props> = ({
     <div
       style={{
         ...pos,
-        width: D,
-        height: D,
-        borderRadius: "50%",
+        width: frameW,
+        height: frameH,
+        borderRadius: radius,
         overflow: "hidden",
         border: `3px solid ${lightBg ? "rgba(255,255,255,0.94)" : "rgba(255,255,255,0.30)"}`,
         boxShadow: lightBg

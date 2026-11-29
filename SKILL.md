@@ -1,7 +1,7 @@
 ---
 name: knowledge-video-editor
-description: 知识型口播智能剪辑（Knowledge Video Editor）。当用户上传或指定一段未剪辑的真人/数字人口播视频，要求做自动精剪、知识可视化包装、加中英双语字幕、生成封面帧、输出横屏 16:9 或竖屏 9:16 成片时使用。适用于知识科普、工具实操、商业分析、观点表达、故事分享、行业解读六类内容，内置 21 种视觉组件、两套高级配色双色谱交替（墨绿/墨蓝深色 ↔ 珍珠米白浅色）、胶囊悬浮式动态章节导航栏、顶部艺术大字爆款标题、真人圆形头像六向智能落位（更大更活）、字幕关键词高亮、原片画面封面大字与自动质检。也适用于要求"帮我剪口播视频""把口播做成知识视频""视频剪辑自动化""批量剪辑""生成封面首帧"等场景。
-version: 1.2.0
+description: 知识型口播智能剪辑（Knowledge Video Editor）。当用户上传或指定一段未剪辑的真人/数字人口播视频，要求做自动精剪、知识可视化包装、加中英双语字幕、生成封面帧、输出横屏 16:9 或竖屏 9:16 成片时使用。适用于知识科普、工具实操、商业分析、观点表达、故事分享、行业解读六类内容，内置 22 种视觉组件、两套高级配色双色谱交替（墨绿/墨蓝深色 ↔ 珍珠米白浅色）、胶囊悬浮式动态章节导航栏、导航条上方常驻爆款标题（换章重擦入，不再 3 秒淡出）、三式章节转场（色块横扫/压暗刻度/上下挤压）、真人头像布局驱动落位（圆形/竖方框双形态，先估文字外框再定位置与形态，绝不压字）、字幕关键词高亮、片尾关注卡（可选、默认关闭，禁用未确认的预告）、音效库与自动音效点位（转场 whoosh/卡片 pop/关键词 impact/数字 tick/收尾 emphasis）、原片画面封面大字与自动质检。也适用于要求"帮我剪口播视频""把口播做成知识视频""视频剪辑自动化""批量剪辑""生成封面首帧"等场景。
+version: 1.4.0
 license: MIT
 ---
 
@@ -51,7 +51,8 @@ license: MIT
 | 9 | 自适应构图（横屏/竖屏安全区计算） | `layout.json` | `config/safe-areas.json` |
 | 10 | 中英双语字幕（逐句、语义断句、宽度实测） | `subtitle.srt` + `subtitle.json` | `transcribe.py --bilingual` |
 | 11 | 首帧封面生成（第一帧即封面） | `cover.png` | `render_video.py --cover-only` |
-| 12 | 正式渲染（Remotion 合成 + 音效/BGM 混音） | `output/01_最终成片.mp4` | `render_video.py` |
+| 12 | 音效点位（转场/卡片/关键词/数字/收尾，密度 1–3 个/10s） | `storyboard.sfx` 写回 | `add_sfx.py --plan-only` |
+| 12b | 正式渲染（Remotion 合成 + 原声与音效混音 + 响度归一） | `output/01_最终成片.mp4` | `render_video.py` → `add_sfx.py` |
 | 13 | 质检与自动修复（内容/画面/字幕/声音/解码） | `qc_report.md` | `quality_check.py` |
 
 一键串联：`python3 scripts/run.py --video <原片> --out <目录> --ratio 16:9`
@@ -187,7 +188,8 @@ python3 scripts/run.py --video input.mp4 --out project/ --ratio 9:16 --theme pea
   },
   "navigation": {
     "enabled": true,
-    "chapters": ["现状", "逻辑", "案例", "总结"],
+    // 章节名必须是"用户视角"的短语（≤5 汉字），禁止钩子/定调/收尾这类内部术语
+    "chapters": ["先别划走", "两会定调", "十万亿", "四条路"],
     // V1.2：每章开头的顶部艺术大字（主行 ≤8 字最佳，sub 为英文小字）
     "hot_titles": {
       "现状": { "line": "别急着划走", "sub": "DON'T SWIPE YET" },
@@ -206,12 +208,19 @@ python3 scripts/run.py --video input.mp4 --out project/ --ratio 9:16 --theme pea
         { "time": 2, "action": "show_navigation" },
         { "time": 3, "action": "highlight_keyword" },
         { "time": 4, "action": "subtle_zoom" }
-      ] }
+      ] },
+    // V1.3 片尾关注卡：放最后一个镜头，视觉类型 ending（结构见 references/07 §5C）
+    { "scene_id": "S999", "start": 199, "end": 204.35, "visual_type": "ending",
+      "content": {
+        "next_title": "平潭怎么接住这波", "next_sub": "政策讲完，动作怎么落",
+        "name": "AI旅者王文锋", "tagline": "16 年文旅老兵 · 两岸生意的一手观察",
+        "follow": "关注我，看懂两岸生意", "progress": "06 / 06", "badge_slot": "bottom_right"
+      } }
   ]
 }
 ```
 
-正式执行时还必须带：素材绝对路径、精确帧号、真实字幕时间戳、图形坐标、动画曲线、授权信息、横竖屏安全区。
+正式执行时还必须带：素材绝对路径、精确帧号、真实字幕时间戳、图形坐标、动画曲线、授权信息、横竖屏安全区；每个镜头的 `sfx` 由 `add_sfx.py --plan-only` 自动写回（数组元素 `{time,name,gain_db}`），QC 靠它算音效密度。
 
 ---
 
@@ -256,3 +265,22 @@ python3 scripts/run.py --video input.mp4 --out project/ --ratio 9:16 --theme pea
 - 渲染多次失败 → 报告错误原文，不要交出半成品冒充成片。
 
 **诚实优于完成度。**
+
+## 分段渲染与拼接（长片/资源不足时必读）
+
+单次 `remotion render` 超过 30 分钟时，改「小片 + 断点续渲」：`--frames=s-e` 每片 ≤360 帧，文件名带起始帧，已存在即跳过。
+
+**拼接必须先去静音轨**：Remotion 输出的每片默认带一条静音音轨（AAC），其时长（如 12.053s）会略长于视频时长（12.000s）。若直接 `ffmpeg -f concat -c copy`，concat 会按"片长"顺延时间轴，每片多出约 0.05–0.07s 空隙；全片 18 片累计约 1 秒，表现为**画面越到后面越比声音慢**（口型对不上）。
+
+正确做法：
+
+```bash
+# 1) 每片剥掉静音音轨（不重编码）
+ffmpeg -i c_00360.mp4 -an -c copy v/c_00360.mp4
+# 2) 干净视频拼接（各片严格等长，总时长 = 帧数/fps）
+ffmpeg -f concat -safe 0 -i list.txt -c copy full_video.mp4
+# 3) 只挂真实音轨，视频 -c:v copy，不再二次重编码
+ffmpeg -i full_video.mp4 -i mixed.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart final.mp4
+```
+
+验收：`nb_frames = 时长×fps`，且用「画面内容 ↔ 源片同帧」抽查片头/中段/片尾三点，偏差应 ≤1–3 帧（源片为 26fps 时 0.038–0.115s）。

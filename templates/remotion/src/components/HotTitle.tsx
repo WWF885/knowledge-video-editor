@@ -14,6 +14,8 @@ type Props = {
   total?: number;
   vertical?: boolean;
   layout: any;
+  /** V1.4 常驻模式：固定停在导航条上方，不淡出（只有换章时重新擦入） */
+  persist?: boolean;
 };
 
 const effLen = (s: string) => [...s].reduce((a, ch) => a + (/[\x00-\x7F]/.test(ch) ? 0.56 : 1), 0);
@@ -30,7 +32,7 @@ const isLight = (hex: string) => {
  * 只在每章开头 3.2 秒出现：遮罩式从左擦入 → 停留 → 上滑淡出，
  * 之后把画面空间还给内容（避免整片压着人脸与卡片）。
  */
-export const HotTitle: React.FC<Props> = ({ theme, line, sub, index, total, vertical, layout }) => {
+export const HotTitle: React.FC<Props> = ({ theme, line, sub, index, total, vertical, layout, persist = false }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
   const s = scaleFor(layout);
@@ -52,7 +54,9 @@ export const HotTitle: React.FC<Props> = ({ theme, line, sub, index, total, vert
 
   const enter = spring({ frame, fps, config: { damping: 200 }, durationInFrames: Math.round(0.45 * fps) });
   const wipe = interpolate(enter, [0, 1], [0, 100]);
-  const exit = interpolate(t, [2.75, 3.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const exit = persist
+    ? 0
+    : interpolate(t, [2.75, 3.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const rise = exit * -14;
   const fade = 1 - exit;
 
@@ -111,11 +115,15 @@ export const HotTitle: React.FC<Props> = ({ theme, line, sub, index, total, vert
               lineHeight: 1.06,
               letterSpacing: tracking,
               whiteSpace: "nowrap",
-              backgroundImage: `linear-gradient(100deg, ${theme.colors.accent} 0%, ${light ? "#7A5A2C" : "#FFF7E8"} 52%, ${theme.colors.accent} 100%)`,
+              backgroundImage: light
+                ? `linear-gradient(100deg, #6B4A1E 0%, #3A2810 52%, #6B4A1E 100%)`
+                : `linear-gradient(100deg, ${theme.colors.accent} 0%, #FFF7E8 52%, ${theme.colors.accent} 100%)`,
               WebkitBackgroundClip: "text",
               backgroundClip: "text",
               color: "transparent",
-              filter: light ? "none" : "drop-shadow(0 3px 10px rgba(0,0,0,0.45))",
+              filter: light
+                ? "drop-shadow(0 2px 0 rgba(255,255,255,0.55)) drop-shadow(0 1px 6px rgba(58,40,16,0.18))"
+                : "drop-shadow(0 3px 10px rgba(0,0,0,0.45))",
               fontFamily: theme.typography.hot_title_font ?? "Noto Serif CJK SC, Source Han Serif SC, Songti SC, serif",
             }}
           >
@@ -128,8 +136,8 @@ export const HotTitle: React.FC<Props> = ({ theme, line, sub, index, total, vert
                 fontSize: Math.round((vertical ? 21 : 23) * (vertical ? 1 : s)),
                 letterSpacing: vertical ? 3.6 : 4.2,
                 textTransform: "uppercase",
-                color: theme.colors.text_secondary,
-                opacity: 0.68,
+                color: light ? "#6B4A1E" : theme.colors.text_secondary,
+                opacity: light ? 0.8 : 0.68,
                 whiteSpace: "nowrap",
                 overflow: "hidden",
               }}
