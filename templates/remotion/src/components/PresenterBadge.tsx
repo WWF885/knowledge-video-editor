@@ -67,8 +67,10 @@ export const PresenterBadge: React.FC<Props> = ({
 
   const D = size ?? (vertical ? 248 : 300);
   const aspect = Math.max(0.3, srcAspect);
-  // 形态：圆形按 D 定框、取景放大到"满框"；
-  // 方形窗 = 原画面等比缩小的完整缩略（不裁不放大），框宽 0.78D，框高按源片比例推出
+  // 形态：圆形按 D 定框；方形窗框宽 0.78D、框高按源片比例推出。
+  // V1.4.1：方框不再显示整幅缩略，与圆框共用同一套"按人脸取景"算法——
+  // 发顶留 6% 窗口高度、头部占框高 62%（圆框 72%），横向对准脸中心并夹在原片边界内，
+  // 保证竖方框里同样是"发顶 + 五官 + 肩线"，而不是把人缩成一张整屋小照片。
   const rect = shape === "rect";
   const frameW = rect ? Math.round(D * 0.78) : D;
   const frameH = rect ? Math.round(frameW / aspect) : D;
@@ -76,24 +78,24 @@ export const PresenterBadge: React.FC<Props> = ({
   const m = margin ?? (vertical ? 48 : 52);
   const t0 = top ?? (vertical ? 508 : 168);
 
-  // 圆形：取景放大到"满框"（头部占框高 72%）
-  const targetHeadFill = 0.72;
+  const targetHeadFill = rect ? 0.62 : 0.72;
   const neededWindow = Math.min(1, headRatio / targetHeadFill);
   const autoZoom = 1 / Math.max(0.01, neededWindow);
-  const z = rect ? 1 : Math.max(1, zoom ?? autoZoom);
-  const windowFrac = rect ? 1 : Math.min(1, 1 / z);
+  const z = Math.max(1, zoom ?? autoZoom);
+  const windowFrac = Math.min(1, 1 / z);
 
   const innerH = frameH * z;
   const innerW = innerH * aspect;
 
-  // 方形窗显示整幅原画面：窗口 = 全片，直接铺满，不做脸部落位
   const headTop = focus - headRatio / 2;
   const topPad = 0.06 * windowFrac;
   const maxStart = Math.max(0, 1 - windowFrac);
-  const start = rect ? 0 : Math.min(Math.max(0, headTop - topPad), maxStart);
+  const start = Math.min(Math.max(0, headTop - topPad), maxStart);
 
-  const left = rect ? 0 : frameW / 2 - focusX * innerW;
-  const offsetTop = rect ? 0 : -start * innerH;
+  // 横向：脸中心对齐框中心，且窗口绝不越出原片左右边界
+  const rawLeft = frameW / 2 - focusX * innerW;
+  const left = Math.min(0, Math.max(frameW - innerW, rawLeft));
+  const offsetTop = -start * innerH;
 
   const localFrame = frame - Math.max(0, delayFrames);
   const enter = localFrame <= 0
