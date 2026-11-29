@@ -1,0 +1,25 @@
+name: sync-v14
+on:
+  push:
+    paths:
+      - .github/workflows/sync-v14.yml
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch package
+        run: curl -fsSL -o /tmp/pkg.zip "https://aka.doubaocdn.com/s/QwwGuYEid6"
+      - name: unzip
+        run: mkdir -p /tmp/pkg && unzip -q /tmp/pkg.zip -d /tmp/pkg
+      - name: rsync
+        run: rsync -a /tmp/pkg/ ./ --exclude '.git'
+      - name: commit
+        run: |
+          git config user.name "WWF885"
+          git config user.email "wwf885@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: V1.4.0 音效库/三式转场/布局驱动头像/常驻爆款标题/同步修复" || echo "no changes"
+          git push
