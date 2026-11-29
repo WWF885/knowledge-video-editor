@@ -12,8 +12,6 @@
 | `click.wav` | 0.06s | UI 轻点（备选） |
 | `soft_emphasis.wav` | 0.65s | 收尾强调（ending） |
 
-![预览](.preview.png)  <!-- 无预览图时忽略此行 -->
-
 ## 为什么不入库 wav
 
 `.gitignore` 里 `assets/sound-effects/*.wav` 是忽略的：二进制不入库，仓库保持轻（6 个 wav 约 217KB）。
