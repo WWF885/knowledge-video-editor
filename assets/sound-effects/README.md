@@ -14,8 +14,8 @@
 
 ## 为什么不入库 wav
 
-`.gitignore` 里 `assets/sound-effects/*.wav` 是忽略的：二进制不入库，仓库保持轻（6 个 wav 约 217KB）。
-需要时按下面任一方式现生成，**`add_sfx.py` 检测缺文件时也会自动调用生成**。
+`.gitignore` 里 `assets/sound-effects/*.wav` 是忽略的：二进制不入库，仓库保持轻。
+需要时按下面任一方式现生成，**`add_sfx.py` 检测缺文件时会自动调用生成**。
 
 ```bash
 python3 scripts/gen_sfx.py            # 缺哪个补哪个（幂等）
