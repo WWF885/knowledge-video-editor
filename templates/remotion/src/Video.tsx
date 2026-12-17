@@ -25,7 +25,6 @@ const sceneComponent = (
       <Cover
         theme={theme}
         lines={scene.content?.title_lines ?? props.storyboard.cover.lines}
-        emphasisIndex={props.storyboard.cover.emphasis_index ?? 1}
         vertical={vertical}
         videoSrc={props.presenterVideo}
         startFrom={0}
