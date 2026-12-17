@@ -5,7 +5,6 @@ import { ThemeConfig, fontOf } from "./theme";
 type Props = {
   theme: ThemeConfig;
   lines: string[];
-  emphasisIndex?: number;
   vertical?: boolean;
   /** 原片地址：封面以原片画面为底 */
   videoSrc?: string;
@@ -22,7 +21,6 @@ type Props = {
 export const Cover: React.FC<Props> = ({
   theme,
   lines,
-  emphasisIndex = 1,
   vertical,
   videoSrc,
   startFrom = 0,
@@ -44,10 +42,6 @@ export const Cover: React.FC<Props> = ({
   );
   const fontSize = lineSizes[0] ?? byHeight;
 
-  const _bg = theme.colors.background.replace("#", "");
-  const lightTheme =
-    (0.299 * parseInt(_bg.slice(0, 2), 16) + 0.587 * parseInt(_bg.slice(2, 4), 16) + 0.114 * parseInt(_bg.slice(4, 6), 16)) / 255 > 0.6;
-
   return (
     <AbsoluteFill style={{ backgroundColor: theme.colors.background, overflow: "hidden" }}>
       {/* 底：原视频画面 */}
@@ -66,12 +60,10 @@ export const Cover: React.FC<Props> = ({
         </AbsoluteFill>
       ) : null}
 
-      {/* 蒙层：保证大字可读，同时看得见人 */}
+      {/* 蒙层：固定参考样式——暗调压片，白+金大字压得住画面 */}
       <AbsoluteFill
         style={{
-          background: lightTheme
-            ? "linear-gradient(180deg, rgba(255,255,255,0.46) 0%, rgba(255,255,255,0.30) 40%, rgba(255,255,255,0.70) 100%)"
-            : "linear-gradient(180deg, rgba(8,12,22,0.50) 0%, rgba(8,12,22,0.34) 40%, rgba(8,12,22,0.72) 100%)",
+          background: "linear-gradient(180deg, rgba(6,10,18,0.30) 0%, rgba(6,10,18,0.44) 45%, rgba(6,10,18,0.58) 100%)",
         }}
       />
 
@@ -86,23 +78,21 @@ export const Cover: React.FC<Props> = ({
         }}
       >
         {lines.slice(0, 2).map((line, i) => {
-          const emphasized = i === emphasisIndex;
           const fs = lineSizes[i] ?? fontSize;
           return (
             <div
               key={i}
               style={{
                 fontSize: fs,
-                fontWeight: 900,
+                fontWeight: 700,
                 lineHeight: 1.06,
                 letterSpacing: Math.round(fs * 0.01),
-                color: emphasized ? theme.colors.accent : theme.colors.text_primary,
-                opacity: emphasized ? glow : 1,
+                /* 固定版式：第一行纯白、第二行香槟金，两行同字号 */
+                color: i === 0 ? "#FFFFFF" : "#E8C98D",
+                opacity: i === 1 ? glow : 1,
                 textAlign: "center",
                 marginTop: i === 0 ? 0 : Math.round(fontSize * 0.12),
-                textShadow: lightTheme
-                  ? "0 6px 22px rgba(255,255,255,0.55)"
-                  : "0 8px 28px rgba(0,0,0,0.55)",
+                textShadow: "0 10px 30px rgba(0,0,0,0.55), 0 2px 6px rgba(0,0,0,0.42)",
                 whiteSpace: "nowrap",
               }}
             >
@@ -113,10 +103,10 @@ export const Cover: React.FC<Props> = ({
         <div
           style={{
             marginTop: Math.round(fontSize * 0.18),
-            width: Math.round(fontSize * 0.62),
+            width: Math.round(fontSize * 0.95),
             height: Math.max(3, Math.round(fontSize * 0.018)),
-            background: theme.colors.accent,
-            opacity: 0.9,
+            background: "#E8C98D",
+            opacity: 0.95,
             borderRadius: 4,
           }}
         />
