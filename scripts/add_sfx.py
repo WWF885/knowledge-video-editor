@@ -112,15 +112,15 @@ def _read_wav(p: Path) -> tuple[list[int], int]:
 
 def ensure_sfx() -> None:
     """音效不入库，缺了就现场合成（见 scripts/gen_sfx.py）。"""
-    names = ("whoosh", "pop", "soft_impact", "tick", "click", "soft_emphasis")
-    ready = [n for n in names if (SFX_DIR / f"{n}.wav").exists()]
-    if len(ready) < len(names):
+    ready = [n for n in ("whoosh", "pop", "soft_impact", "tick", "click", "soft_emphasis")
+             if (SFX_DIR / f"{n}.wav").exists()]
+    if len(ready) < 6:
         try:
             import gen_sfx
             made = gen_sfx.ensure(SFX_DIR)
             print(f"[sfx] 现场生成 {len(made)} 个音效 → {SFX_DIR}")
         except Exception as exc:  # numpy 缺失等
-            print(f"[warn] 音效生成失败（{exc}），缺失项将跳过")
+            print(f"[warn] 音效生成失败（{exc}），将静音跳过缺失项")
 
 
 def build_track(events: list[dict], total: float, out_wav: Path) -> None:
@@ -128,6 +128,7 @@ def build_track(events: list[dict], total: float, out_wav: Path) -> None:
     import numpy as np
 
     ensure_sfx()
+
     n = int(total * SR) + SR
     buf = np.zeros(n, dtype=np.float32)
     for e in events:

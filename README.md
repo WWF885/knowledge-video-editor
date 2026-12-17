@@ -1,7 +1,7 @@
 # Knowledge Video Editor · 知识型口播智能剪辑
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.4.4-blue.svg)](VERSION)
 
 > 一段没剪过的口播视频进去，一条能直接发布的知识型成片出来。
 > 让知识看得见，让逻辑更清晰，让观看不枯燥。
@@ -99,7 +99,7 @@ SKILL.md               规则总纲（Agent 入口）
 AGENTS.md              执行协议
 references/            10 份细则
 config/                机器可读配置 + JSON Schema
-scripts/               8 个脚本（分析/转写/剪辑/校验/渲染/质检/编排）
+scripts/               12 个脚本（分析/转写/剪辑/校验/渲染/质检/编排 + 头像测量）
 templates/remotion/    React 渲染引擎
 examples/              4 类导演计划示例
 ```
@@ -121,11 +121,17 @@ examples/              4 类导演计划示例
 MIT © 2026 WWF885
 
 
+## V1.4.4 更新（封面版式固定 · 头像先保头肩）
+
+- **封面固定版式（唯一标准）**：两行大字水平垂直居中压视觉中心（允许压脸）；第一行纯白 `#FFFFFF`、第二行香槟金 `#E8C98D`，同字号、700 字重、思源宋体；第二行下方 0.95 字宽细金线；原片铺满 + 暗调压片 `rgba(6,10,18)` 30%→44%→58%。禁止奶白/深色标题板、禁止移到底部或左右。
+- **头像先保头肩**：硬标准 = 发顶 + 完整五官与下巴 + 双肩/衣领同时可见；头高 45–80%（圆）/ 45–66%（方）只是参考区间，肩线被切就降 zoom。
+- 新增 `scripts/measure_presenter.py`：多帧 Haar 人脸检测，一次量出 `focus_x / focus_y / head_ratio / zoom`；参考图 `assets/cover-style-reference.png`。
+
 ## V1.4.0 更新（音效库 · 三式转场 · 布局驱动头像 · 常驻爆款标题）
 
 - 音效库：6 个 CC0 合成音 + `scripts/add_sfx.py` 自动排点，密度"同 10s ≤3 个、最小间隔 2.6s"，混音后 loudnorm 到 -16 LUFS。
 - 章节转场：`ChapterCut` 三式轮换（色块横扫 / 压暗刻度 / 上下挤压），单次 0.45s。
-- 头像双形态：均已按人脸取景（V1.4.1）——`circle` 圆形满框（头占框高 72%）、`rect` 竖窗（234×413，头占框高 62%），方框内同样露发顶、五官、双肩。
+- 头像双形态：`circle` 圆形满框、`rect` 竖窗（234×413），均按人脸竖裁取景（V1.4.1）；V1.4.4 起硬标准是发顶 + 完整五官与下巴 + 双肩/衣领同时可见，肩线被切就降 zoom。
 - **布局驱动落位（V1.4）**：`components/badgePlan.ts` 先估该镜文字外框，再对候选位做碰撞检测，压到字就换位或换形；密集画板走侧位、稀疏大字走四角。
 - 爆款标题常驻导航条上方，换章重擦入；头像延后 0.55s 入场，让文字先落位。
 - 片尾关注卡默认关闭（`storyboard.ending.enabled=false`），禁止编造下一期预告。
