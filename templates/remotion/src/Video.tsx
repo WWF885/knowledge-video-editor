@@ -1,10 +1,11 @@
 import React from "react";
-import { AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Sequence, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { Backdrop } from "./components/Backdrop";
 import { ChapterCut } from "./components/ChapterCut";
 import { Cover } from "./components/Cover";
 import { EndingCard } from "./components/EndingCard";
 import { HotTitle } from "./components/HotTitle";
+import { MediaScene } from "./components/MediaScene";
 import { Navigation } from "./components/Navigation";
 import { PresenterBadge } from "./components/PresenterBadge";
 import { planBadges } from "./components/badgePlan";
@@ -18,7 +19,9 @@ const sceneComponent = (
   props: VideoProps,
   vertical: boolean,
   theme: ThemeConfig,
-  avoid?: { left?: number; right?: number; bottom?: number; top?: number }
+  avoid?: { left?: number; right?: number; bottom?: number; top?: number },
+  badgeOn = false,
+  badgeReserve = 295
 ): React.ReactNode => {
   if (scene.visual_type === "cover") {
     return (
@@ -39,6 +42,7 @@ const sceneComponent = (
         theme={theme}
         vertical={vertical}
         width={props.layout?.resolution?.[0] ?? 1080}
+        heading={e.heading}
         nextTitle={e.next_title}
         nextSub={e.next_sub}
         name={e.name}
@@ -46,7 +50,7 @@ const sceneComponent = (
         follow={e.follow}
         progress={e.progress}
         videoSrc={props.presenterVideo}
-        startFrom={Math.round(Number(e.mediaStart ?? scene.start - 2) * 30)}
+        startFrom={Math.round(Number(e.mediaStart ?? scene.start) * 30)}
         focus={Number(props.storyboard.presenter?.badge?.focus_y ?? 0.33)}
         focusX={Number(props.storyboard.presenter?.badge?.focus_x ?? 0.55)}
         headRatio={Number(props.storyboard.presenter?.badge?.head_ratio ?? 0.30)}
@@ -63,6 +67,18 @@ const sceneComponent = (
         layout={props.layout}
         presenterVideo={props.presenterVideo}
         vertical={vertical}
+      />
+    );
+  }
+  if (scene.visual_type === "photo" || scene.visual_type === "broll") {
+    return (
+      <MediaScene
+        scene={scene}
+        theme={theme}
+        vertical={vertical}
+        mediaBaseUrl={props.mediaBaseUrl}
+        badgeOn={badgeOn}
+        badgeReserve={badgeReserve}
       />
     );
   }
@@ -155,6 +171,28 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
   // V1.4 头像计划：先估文字占位，再决定"圆/方 + 落位"，保证不压字且不三连同形
   const badgePlans = planBadges(sb.storyboard, D, badgeAspect, vertical);
 
+  // 2026-12-20 v4：小框“整段常驻”。连续 badge_slot=above_sub 的镜头合并为一次出场，
+  // 只在段首做一次入场动画（段内不再闪入/闪出）；其余镜头一律不叠小框（badge_off）。
+  const badgeRuns: Array<{ start: number; end: number; ids: string[] }> = [];
+  const badgeIdSet = new Set<string>();
+  {
+    let cur: { start: number; end: number; ids: string[] } | null = null;
+    for (const s of sb.storyboard) {
+      const on = s.content?.badge_slot === "above_sub" && !["cover", "presenter", "presenter_pip", "ending"].includes(s.visual_type);
+      if (on) {
+        if (!cur) cur = { start: s.start, end: s.end, ids: [s.scene_id] };
+        else { cur.end = s.end; cur.ids.push(s.scene_id); }
+        badgeIdSet.add(s.scene_id);
+      } else if (cur) { badgeRuns.push(cur); cur = null; }
+    }
+    if (cur) badgeRuns.push(cur);
+  }
+  // 2026-12-20 v6：小框 长:宽 = 4:3（高:宽），221×295
+  const rectW = Math.round(D * 0.85);
+  const rectH = Math.round(rectW * 4 / 3);
+  const endT = sb.duration ?? sb.storyboard[sb.storyboard.length - 1]?.end ?? 0;
+  const fadeOut = interpolate(t, [endT - 0.7, endT - 0.05], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
   const navTop = hasHot ? (vertical ? 382 : 126) : undefined;
 
   return (
@@ -178,32 +216,40 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
       {sb.storyboard.map((scene, idx) => {
         const from = Math.round(scene.start * fps);
         const dur = Math.max(1, Math.round((scene.end - scene.start) * fps));
-        const plan = badgePlans[idx];
-        const slot = plan?.slot ?? autoBadgeSlot(scene, idx);
-        const shape = plan?.shape ?? badgeShapeOf(scene, idx);
-        const boxW = shape === "rect" ? Math.round(D * 0.78) : D;
-        const avoid = plan?.avoid ?? avoidOf(slot, boxW);
+        const inBadgeRun = badgeIdSet.has(scene.scene_id);
+        const avoid = inBadgeRun ? { bottom: Math.max(0, rectH - 110) } : {};
         const th = themeOf(chIdx(scene.chapter));
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur} name={scene.scene_id}>
-            {sceneComponent(scene, props, vertical, th, avoid)}
-            {isFullPresenter(scene) || scene.visual_type === "cover" || scene.visual_type === "ending" ? null : (
-              <PresenterBadge
-                src={props.presenterVideo ?? ""}
-                startFrom={Math.round(Number(scene.content?.mediaStart ?? scene.start) * fps)}
-                theme={th}
-                vertical={vertical}
-                focus={Number(sb.presenter?.badge?.focus_y ?? 0.33)}
-                focusX={Number(sb.presenter?.badge?.focus_x ?? 0.55)}
-                headRatio={Number(sb.presenter?.badge?.head_ratio ?? 0.30)}
-                zoom={sb.presenter?.badge?.zoom == null ? undefined : Number(sb.presenter?.badge?.zoom)}
-                srcAspect={Number(props.presenterAspect ?? 0.5625)}
-                size={D}
-                slot={slot}
-                shape={shape}
-                delayFrames={Math.round(0.55 * fps)}
-              />
-            )}
+            {sceneComponent(scene, props, vertical, th, avoid, inBadgeRun, rectH)}
+          </Sequence>
+        );
+      })}
+
+      {/* 小框：整段常驻（每段只在段首入场一次，段内连续播放原声口播） */}
+      {badgeRuns.map((r) => {
+        const first = sb.storyboard.find((s) => s.scene_id === r.ids[0]);
+        if (!first) return null;
+        const from = Math.round(r.start * fps);
+        const dur = Math.max(1, Math.round((r.end - r.start) * fps));
+        const th = themeOf(chIdx(first.chapter));
+        return (
+          <Sequence key={`badge-${r.ids[0]}`} from={from} durationInFrames={dur} name={`badge-${r.ids[0]}`}>
+            <PresenterBadge
+              src={props.presenterVideo ?? ""}
+              startFrom={Math.round(Number(first.content?.mediaStart ?? first.start) * fps)}
+              theme={th}
+              vertical={vertical}
+              focus={Number(sb.presenter?.badge?.focus_y ?? 0.33)}
+              focusX={Number(sb.presenter?.badge?.focus_x ?? 0.55)}
+              headRatio={Number(sb.presenter?.badge?.head_ratio ?? 0.30)}
+              zoom={sb.presenter?.badge?.zoom == null ? undefined : Number(sb.presenter?.badge?.zoom)}
+              srcAspect={Number(props.presenterAspect ?? 0.5625)}
+              size={D}
+              slot="above_sub"
+              shape="rect"
+              delayFrames={Math.round(0.55 * fps)}
+            />
           </Sequence>
         );
       })}
@@ -280,6 +326,11 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
           </Sequence>
         );
       })}
+
+      {/* 片尾淡出：不要一下子结束 */}
+      {fadeOut > 0 ? (
+        <AbsoluteFill style={{ backgroundColor: "#000000", opacity: fadeOut, pointerEvents: "none" }} />
+      ) : null}
     </AbsoluteFill>
   );
 };

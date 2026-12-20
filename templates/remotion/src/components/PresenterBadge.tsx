@@ -62,7 +62,7 @@ export const PresenterBadge: React.FC<Props> = ({
   delayFrames = 0,
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compWidth, height: compHeight } = useVideoConfig();
   if (!src) return null;
 
   const D = size ?? (vertical ? 248 : 300);
@@ -72,8 +72,9 @@ export const PresenterBadge: React.FC<Props> = ({
   // 发顶留 6% 窗口高度、头部占框高 62%（圆框 72%），横向对准脸中心并夹在原片边界内，
   // 保证竖方框里同样是"发顶 + 五官 + 肩线"，而不是把人缩成一张整屋小照片。
   const rect = shape === "rect";
-  const frameW = rect ? Math.round(D * 0.78) : D;
-  const frameH = rect ? Math.round(frameW / aspect) : D;
+  // 2026-12-20 v6：竖框比例改为 长:宽 = 4:3（高:宽），D=260 → 221×295（原 166×295）
+  const frameW = rect ? Math.round(D * 0.85) : D;
+  const frameH = rect ? Math.round(frameW * 4 / 3) : D;
   const radius = rect ? Math.round(D * 0.055) : "50%";
   const m = margin ?? (vertical ? 48 : 52);
   const t0 = top ?? (vertical ? 508 : 168);
@@ -81,20 +82,25 @@ export const PresenterBadge: React.FC<Props> = ({
   const targetHeadFill = rect ? 0.62 : 0.72;
   const neededWindow = Math.min(1, headRatio / targetHeadFill);
   const autoZoom = 1 / Math.max(0.01, neededWindow);
-  const z = Math.max(1, zoom ?? autoZoom);
+  // 4:3 竖框比源片(9:16)更宽：必须保证画面横向铺满（z ≥ (frameW/frameH)/srcAspect），否则两侧露底
+  const fillZoom = rect ? (frameW / frameH) / aspect : 1;
+  const z = Math.max(1, fillZoom, zoom ?? autoZoom);
   const windowFrac = Math.min(1, 1 / z);
 
   const innerH = frameH * z;
   const innerW = innerH * aspect;
 
   const headTop = focus - headRatio / 2;
-  const topPad = 0.06 * windowFrac;
+  // 4:3 框竖向窗口变小，顶部留白略收（4.5%）给双肩多留一点
+  const topPad = (rect ? 0.045 : 0.06) * windowFrac;
   const maxStart = Math.max(0, 1 - windowFrac);
   const start = Math.min(Math.max(0, headTop - topPad), maxStart);
 
   // 横向：脸中心对齐框中心，且窗口绝不越出原片左右边界
   const rawLeft = frameW / 2 - focusX * innerW;
-  const left = Math.min(0, Math.max(frameW - innerW, rawLeft));
+  const minLeft = Math.min(0, frameW - innerW);
+  const maxLeft = Math.max(0, frameW - innerW);
+  const left = Math.min(Math.max(rawLeft, minLeft), maxLeft);
   const offsetTop = -start * innerH;
 
   const localFrame = frame - Math.max(0, delayFrames);
@@ -116,9 +122,13 @@ export const PresenterBadge: React.FC<Props> = ({
     })();
 
   const navBottom = vertical ? 508 : 132;
-  const subTop = vertical ? 1400 : 906;
+  const subTop = vertical ? 1560 : 906;
   const pos: React.CSSProperties = { position: "absolute" };
-  if (slot === "top_left") {
+  if (slot === "above_sub") {
+    // 2026-12-20 v6：字幕下移到 1580，小框底边同步下移到 1560（仍在字幕上方居中，留 20px 间隙）
+    pos.left = Math.round((compWidth - frameW) / 2);
+    pos.bottom = vertical ? compHeight - 1560 : 120;
+  } else if (slot === "top_left") {
     pos.left = m;
     pos.top = top ?? navBottom;
   } else if (slot === "bottom_left") {
