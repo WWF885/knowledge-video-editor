@@ -1,7 +1,7 @@
 # Knowledge Video Editor · 知识型口播智能剪辑
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.4.4-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](VERSION)
 
 > 一段没剪过的口播视频进去，一条能直接发布的知识型成片出来。
 > 让知识看得见，让逻辑更清晰，让观看不枯燥。
@@ -28,14 +28,18 @@
 |---|---|
 | **自主识别类型** | 不要求用户选模板；整片 + 段落双层判断 |
 | **横竖屏自适应** | 16:9 / 9:16 共用分析结果，分别重排布局重渲染，禁止裁切 |
-| **动态章节导航** | 横屏顶部 3–6 章导航，随口播进度平滑推进，占高 ≤ 8% |
+| **动态章节导航** | 竖屏 2–4 段 / 横屏 3–6 段，随口播进度平滑推进，占高 ≤ 8% |
 | **首帧即封面** | 第一帧就是完整封面，最多 2 行、每行 4 字，直接可发布 |
 | **两套高级配色** | 深空黑金（科技/商业/AI）、珍珠墨绿（成长/认知/文旅/教育） |
-| **20+ 视觉组件** | V01–V20，可组合、可扩展、可自建 |
+| **全片统一思源宋体正文** | 看板 / 标题 / 字幕均使用 `Noto Serif CJK SC` / `Source Han Serif SC`（V2.0 默认） |
+| **看板优先（竖屏默认）** | 开场全屏真人 1 次 → 8–10s 看板块（全员 4:3 小框）↔ b-roll 交替 → 片尾全屏真人 |
+| **b-roll 四种文字版式** | 左下 / 左上 / 右下 / 居中玻璃卡片，按素材轮换、同一素材内固定 |
+| **素材合规与零署名** | 每期全新 Pixabay 竖屏素材不重叠；画面默认不露署名，作者 / 链接 / license 全部入台账 |
+| **20+ 视觉组件** | V01–V20 + `photo` / `broll` / `ending.full_presenter`，可组合、可扩展、可自建 |
 | **逐秒分镜** | 每 1 秒有安排，每 3 秒评估构图，0.2–0.5 秒级动画 |
 | **中英双语字幕** | 中文在上英文在下，逐句语义断句，字宽实测防溢出 |
 | **自动精剪** | 去重复、去口误、压停顿、清语气词、降噪、响度归一 |
-| **自动质检** | 15 项硬指标 + 百分制评分，< 90 自动定位修复 |
+| **自动质检** | V2.0 看板优先模式 19 项硬指标 + 百分制评分，要求 100/100 · 19/19 |
 
 ---
 
@@ -54,14 +58,18 @@ python3 scripts/transcribe.py --video input.mp4 --bilingual --out work/
 # 3) 精剪（按 EDL）
 python3 scripts/edit_video.py --video input.mp4 --edl work/edl.json --out work/edited.mp4
 
-# 4) 校验分镜
-python3 scripts/validate_storyboard.py --storyboard work/storyboard.json
+# 4) 搜索 / 下载 Pixabay 新竖屏素材（自动登记授权台账）
+python3 scripts/fetch_videos.py --query "coastal lighthouse" --search --orientation vertical --unused
+python3 scripts/fetch_videos.py --query "coastal lighthouse" --id 380558 --episode T-05 --normalize-dir work/media_broll_v5
 
-# 5) 渲染（同时导出封面）
-python3 scripts/render_video.py --storyboard work/storyboard.json --ratio 16:9 \
-    --audio work/edited.mp4 --cover output/02_首帧封面.png --out output/01_最终成片.mp4
+# 5) 校验分镜
+python3 scripts/validate_storyboard.py --storyboard work/storyboard.json --fix-suggest
 
-# 6) 质检
+# 6) 渲染（同时导出封面；成片默认 6 Mbps）
+python3 scripts/render_video.py --storyboard work/storyboard.json \
+    --audio work/edited.mp4 --cover output/02_首帧封面.png --out output/01_最终成片.mp4 --video-bitrate 6M
+
+# 7) 质检（V2.0 board_first 19 项硬指标）
 python3 scripts/quality_check.py --video output/01_最终成片.mp4 \
     --storyboard work/storyboard.json --report output/08_自动质检报告.md
 ```
@@ -82,7 +90,7 @@ python3 scripts/run.py --video input.mp4 --out ./我的项目 --ratio 9:16 --the
 | Python 3.9+ | ✅ | 脚本运行 |
 | Node 18+ / Remotion | 渲染需要 | 可视化合成 |
 | faster-whisper 或 openai-whisper | 转写需要 | 无则退化为宿主模型转写 |
-| 中英字体（思源黑体 Heavy 等） | 渲染需要 | 见 `assets/fonts/README.md` |
+| 中英字体：思源宋体（`Noto Serif CJK SC` / `Source Han Serif SC`） | 渲染需要 | V2.0 默认正文；勿用黑体替代；缺字体时 `check_environment.py` 会警告 |
 
 安装渲染引擎依赖（仓库已带 `package-lock.json`，用 `npm ci` 锁定版本，保证任何机器渲出同一画面）：
 
@@ -99,7 +107,7 @@ SKILL.md               规则总纲（Agent 入口）
 AGENTS.md              执行协议
 references/            10 份细则
 config/                机器可读配置 + JSON Schema
-scripts/               12 个脚本（分析/转写/剪辑/校验/渲染/质检/编排 + 头像测量）
+scripts/               14 个脚本（分析/转写/剪辑/校验/渲染/质检/编排 + 头像测量 + Pixabay 素材拉取）
 templates/remotion/    React 渲染引擎
 examples/              4 类导演计划示例
 ```
@@ -121,11 +129,23 @@ examples/              4 类导演计划示例
 MIT © 2026 WWF885
 
 
+## V2.0.0 更新（思源宋体正文 · 看板优先 · 4:3 小框 · 素材合规）
+
+- **全片统一「思源宋体正文」**：`dark_gold` / `pearl_green` 主题 `font_family`、`hot_title_font` 与 `Cover` / `defaultProps` / `fontOf` 回退全部改为 `Noto Serif CJK SC, Source Han Serif SC, Noto Serif SC, Songti SC, serif`；当前云主机实际命中 `Noto Serif CJK SC`。
+- **竖屏看板优先模式（`layout_policy.mode=board_first_2026-12-20`）**：封面 2s → 开场全屏真人 1 次 → 12 个看板段（8–10s，全员 4:3 `221×295` 小框 above_sub，覆盖完整字幕句）与 13 段全新 b-roll（3.0–6.2s）交替 → 片尾 6.46s 全屏真人整幅 + 关注胶囊 + 0.7s 淡出。
+- **b-roll / photo 新组件 `MediaScene.tsx`**：4 种文字版式（左下 / 左上 / 右下 / 居中玻璃卡片）按素材固定；默认隐藏 Pixabay 画面署名（`show_credit=true` 才显示）；全部 `badge_off`，绝不与看板小框同屏。
+- **顶部导航 2–4 段 + 常驻爆款标题**：竖屏也可显示导航；短口播 3 段、长口播 4 段；封面期间隐藏。
+- **字体放大与看板组件**：VisualScene 全局 `T=×1.20`，标题 77 / 关键词 103 / 对比正文 32 / 引用 38 等尺寸放大；`citation` 支持 `pre-line` 断行；`compare` 放大；看板按内容选 keyword / cards / compare / flow_steps / citation 等 5+ 类组件。
+- **素材合规**：新增 `scripts/fetch_videos.py`（Pixabay 搜索/下载/归一化/登记 `episode`），`assets/library/index.json` 记录作者 / 原链接 / license / sha256；每期全新不重叠，交付 `10_素材授权台账.csv`。
+- **渲染增强**：`render_video.py` 新增 `--video-bitrate 6M`、绝对路径解析、静态服务同时托管 `media/**`（`mediaBaseUrl`）、`apad` 补音、`concurrency=3`；`validate_storyboard.py` 增补 `photo` / `ending` 类型与 `src/credit` 校验。
+- **质检升级**：board_first 模式 19 项硬指标（开场全屏真人仅 1 次、看板全员 4:3 小框 8–10s 覆盖整句、素材不与小框同屏、最长无 b-roll/配图空档 ≤10s、素材授权可查、片尾 full_presenter、中英字幕 0 溢出、每 3 秒 ≥0.78 镜）。
+- 详细变更见 `V2.0变更说明.md`。
+
 ## V1.4.4 更新（封面版式固定 · 头像先保头肩）
 
-- **封面固定版式（唯一标准）**：两行大字水平垂直居中压视觉中心（允许压脸）；第一行纯白 `#FFFFFF`、第二行香槟金 `#E8C98D`，同字号、700 字重、思源宋体；第二行下方 0.95 字宽细金线；原片铺满 + 暗调压片 `rgba(6,10,18)` 30%→44%→58%。禁止奶白/深色标题板、禁止移到底部或左右。
+- **封面固定版式（唯一标准）**：两行大字水平垂直居中压视觉中心（允许压脸）；第一行纯白 `#FFFFFF`、第二行香槟金 `#E8C98D`，同字号、900 字重、思源宋体；第二行下方 0.95 字宽细金线；原片铺满 + 暗调压片 `rgba(6,10,18)` 30%→44%→58%。禁止奶白/深色标题板、禁止移到底部或左右。
 - **头像先保头肩**：硬标准 = 发顶 + 完整五官与下巴 + 双肩/衣领同时可见；头高 45–80%（圆）/ 45–66%（方）只是参考区间，肩线被切就降 zoom。
-- 新增 `scripts/measure_presenter.py`：多帧 Haar 人脸检测，一次量出 `focus_x / focus_y / head_ratio / zoom`；参考图 `assets/cover-style-reference.png`。
+- 新增 `scripts/measure_presenter.py`：多帧 Haar 人脸检测，输出 `focus_x / focus_y / head_ratio / zoom`；参考图 `assets/cover-style-reference.png`。
 
 ## V1.4.0 更新（音效库 · 三式转场 · 布局驱动头像 · 常驻爆款标题）
 

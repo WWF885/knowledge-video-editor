@@ -23,7 +23,7 @@
   },
   "rules": {
     "max_accent_usage_per_frame": 2,
-    "card_border": "rgba(246,243,236,0.10)",
+    "card_border": "rgba(23,60,57,0.10)",
     "card_radius_px": 18,
     "shadow": "0 12px 32px rgba(23,60,57,0.12)",
     "forbid_pure_black": true,
