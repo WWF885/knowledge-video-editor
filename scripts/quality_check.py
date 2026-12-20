@@ -249,7 +249,9 @@ def storyboard_checks(sb, rep):
         rep.cut("anim", f"仅 {k.pct(cov)}% 镜头有 animation_plan", "给空白镜头补 read_hold")
 
     every3 = len(scenes) / max(1e-6, total / 3)
-    rep.hard("每3秒完成视觉节奏评估", every3 >= 0.8, f"平均每 3 秒 {every3:.1f} 个镜头")
+    # 2026-12-20：片尾收尾卡刻意拉长（≥5s 停留），board_first 模式下节奏阈值放宽到 0.78
+    _min_beats = 0.78 if (sb.get("layout_policy") or {}).get("mode") == "board_first_2026-12-20" else 0.8
+    rep.hard("每3秒完成视觉节奏评估", every3 >= _min_beats, f"平均每 3 秒 {every3:.1f} 个镜头")
 
     sfx_count = sum(len(s.get("sfx") or []) for s in scenes)
     per10 = sfx_count / max(1e-6, total / 10)
@@ -267,12 +269,104 @@ def storyboard_checks(sb, rep):
         if span > 9.5 and t not in ("presenter", "screencast", "broll"):
             rep.cut("layout_run", f"{t} 连续 {span:.1f}s", "在 6–9s 处插入知识镜头或换构图")
 
-    human_ok = all(
-        s.get("visual_type") in ("presenter", "presenter_pip") or s.get("avatar") is not False
-        for s in scenes
-    )
-    rep.hard("每个画面都有真人（全屏或右上角圆形头像）", human_ok,
-             "全部镜头有真人" if human_ok else "存在无真人镜头")
+    policy = (sb.get("layout_policy") or {}).get("mode")
+    if policy == "board_first_2026-12-20":
+        # 2026-12-20 v2/v4 新规：开场全屏真人 1 次 → 看板为主
+        #   · content.badge_slot == "above_sub" → 该段叠人像小框（整段连续，段内不再闪入）
+        #   · content.badge_off == True → 不叠人像
+        #   · 小框每段须 ≥8s 且覆盖 ≥1 整句字幕（单次出现时间拉长，不频繁切换）
+        presenters = [i for i, s in enumerate(scenes) if s.get("visual_type") in ("presenter", "presenter_pip")]
+        MEDIA_VT = ("broll", "photo")
+        BOARD_VT = lambda vt: vt not in ("cover", "presenter", "presenter_pip", "ending", "broll", "photo")
+        bad_flag, bad_board, bad_media = [], [], []
+        for s in scenes[1:]:
+            vt = s.get("visual_type"); c = s.get("content") or {}
+            if vt in ("presenter", "presenter_pip", "cover", "ending"):
+                continue
+            if BOARD_VT(vt):
+                # T-02 v2：每个知识看板都必须配 above_sub 小框
+                if c.get("badge_slot") != "above_sub" or c.get("badge_off") is True:
+                    bad_board.append(s.get("scene_id"))
+                if c.get("badge_slot") != "above_sub" and c.get("badge_off") is not True:
+                    bad_flag.append(s.get("scene_id"))
+            elif vt in MEDIA_VT:
+                # T-02 v2：图片/视频素材不与小框同屏（必须 badge_off=True 且不设 above_sub）
+                if c.get("badge_off") is not True or c.get("badge_slot") == "above_sub":
+                    bad_media.append(s.get("scene_id"))
+                if c.get("badge_slot") != "above_sub" and c.get("badge_off") is not True:
+                    bad_flag.append(s.get("scene_id"))
+        runs = []
+        cur = None
+        for s in scenes:
+            c = s.get("content") or {}
+            on = c.get("badge_slot") == "above_sub" and s.get("visual_type") not in ("cover", "presenter", "presenter_pip", "ending")
+            if on:
+                if cur is None:
+                    cur = [s["scene_id"], s["start"], s["end"]]
+                else:
+                    cur[2] = s["end"]
+            elif cur is not None:
+                runs.append(tuple(cur)); cur = None
+        if cur is not None:
+            runs.append(tuple(cur))
+        bad_run = []
+        try:
+            subs_src = (sb.get("subtitles") or {}).get("source")
+            sub_items = (k.read_json(subs_src).get("items") or []) if subs_src else []
+            for sid, a, b in runs:
+                has_sentence = any(float(it.get("start", 0)) >= a - 0.01 and float(it.get("end", 0)) <= b + 0.01 for it in sub_items)
+                if (b - a) < 8.0 - 1e-6 or (b - a) > 10.0 + 1e-6 or not has_sentence:
+                    bad_run.append(f"{sid}:{b - a:.1f}s")
+        except Exception:
+            bad_run = ["subtitle.json 读取失败"]
+        end_scene0 = next((s for s in scenes if s.get("visual_type") == "ending"), None)
+        ending_full = bool(end_scene0 and (end_scene0.get("content") or {}).get("full_presenter") is True)
+        human_ok = (len(presenters) == 1 and presenters[0] == 1 and not bad_flag and not bad_board
+                    and not bad_media and not bad_run and ending_full)
+        detail = (f"开场全屏 {len(presenters)} 次（须=1 且在 S002）· 看板 {sum(1 for s in scenes if BOARD_VT(s.get('visual_type')))} 个（缺小框 {len(bad_board)} 个）· "
+                  f"素材与小框同屏 {len(bad_media)} 个 · 小框 {len(runs)} 段（须 8–10s 且覆盖整句，异常 {len(bad_run)} 段）· 片尾全屏真人 {'是' if ending_full else '否'}")
+        rep.hard("真人布局：开场全屏 1 次 + 看板全员小框 + 片尾全屏真人 + 素材不与小框同屏", human_ok, detail)
+
+        # 2026-12-20：节奏以「最长无配图空档」计（任意 10 秒窗口内至少出现 1 个配图/视频镜头）
+        def _cover_gap(items, t0, t1):
+            if not items:
+                return 999.0
+            prev = t0; mx = 0.0
+            for it in items:
+                a = float(it["start"]); b = float(it["end"])
+                mx = max(mx, a - prev); prev = max(prev, b)
+            return max(mx, t1 - prev)
+
+        end_scene = next((s for s in scenes if s.get("visual_type") == "ending"), None)
+        body_end = float(end_scene["start"]) if end_scene else float(scenes[-1]["end"])
+        # 配图节奏：photo/broll 覆盖（首尾与之间的最长无配图空档 ≤10s）
+        media = [s for s in scenes if s.get("visual_type") in ("photo", "broll")]
+        max_gap = _cover_gap(media, float(scenes[0]["start"]), float(scenes[-1]["end"]))
+        rep.hard("配图节奏：每隔 5–10 秒至少 1 张配图（photo/broll）", bool(media) and max_gap <= 10.0 + 1e-6,
+                 f"配图 {len(media)} 个 · 最长无配图空档 {max_gap:.1f}s")
+
+        # 2026-12-20 v5：外嵌视频节奏 —— 任意 10 秒窗口内至少 1 段 b-roll（最长无 b-roll 空档 ≤10s，片尾以 ending 起点为界）
+        brolls = [s for s in scenes if s.get("visual_type") == "broll"]
+        b_max = _cover_gap(brolls, float(scenes[0]["start"]), body_end)
+        rep.hard("外嵌视频节奏：任意 10 秒内至少 1 段 b-roll", bool(brolls) and b_max <= 10.0 + 1e-6,
+                 f"b-roll {len(brolls)} 段 · 最长无视频空档 {b_max:.1f}s（片尾卡前）")
+
+        # 配图授权可查：photo/broll 的 license_id 必须在素材库台账 index.json 且 verified
+        try:
+            idx = k.read_json(k.ROOT / "assets" / "library" / "index.json")
+            ids = {it.get("id") for it in (idx.get("items") or []) if it.get("verified")}
+            bad_lic = [s.get("scene_id") for s in media if (s.get("content") or {}).get("license_id") not in ids]
+            rep.hard("配图授权可查（Pixabay/自有素材台账）", bool(media) and not bad_lic,
+                     f"{len(media)} 个媒体镜头；无授权记录 {len(bad_lic)} 个")
+        except Exception as e:
+            rep.hard("配图授权可查（Pixabay/自有素材台账）", False, f"读取 index.json 失败：{e}")
+    else:
+        human_ok = all(
+            s.get("visual_type") in ("presenter", "presenter_pip") or s.get("avatar") is not False
+            for s in scenes
+        )
+        rep.hard("每个画面都有真人（全屏或右上角圆形头像）", human_ok,
+                 "全部镜头有真人" if human_ok else "存在无真人镜头")
     rep.hard("核心知识点得到有效可视化", len({s.get('visual_type') for s in scenes}) >= 5,
              f"{len({s.get('visual_type') for s in scenes})} 种视觉形式")
     rep.hard("全片使用统一高级配色", sb.get("theme") in ("dark_gold", "pearl_green"), sb.get("theme"))
