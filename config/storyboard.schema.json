@@ -234,7 +234,9 @@
               "whiteboard",
               "number_roll",
               "causal_chain",
-              "summary"
+              "summary",
+              "photo",
+              "ending"
             ]
           },
           "layout": {
@@ -358,7 +360,47 @@
           }
         }
       }
+    },
+    "layout_policy": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "V2.0 看板优先模式：mode=board_first_2026-12-20 时启用 4:3 小框 above_sub、看板段 8–10s、素材 badge_off、片尾 full_presenter 与 19 项硬指标；不写 mode 则保持 V1.4 旧逻辑。",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "board_first_2026-12-20"
+          ]
+        },
+        "full_presenter": {
+          "type": "string"
+        },
+        "small_box_slot": {
+          "type": "string"
+        },
+        "small_box_ratio": {
+          "type": "string"
+        },
+        "small_box_size": {
+          "type": "string"
+        },
+        "subtitle_top_vertical": {
+          "type": "number"
+        },
+        "boards_with_badge": {
+          "type": "boolean"
+        },
+        "ending_full_presenter": {
+          "type": "boolean"
+        },
+        "board_text_scale": {
+          "type": "number"
+        },
+        "show_credit": {
+          "type": "boolean"
+        }
+      }
     }
   },
-  "$comment": "V1.1 契约：新增 navigation.hot_titles、presenter.badge 六向落位、双色底交替"
+  "$comment": "V1.1 契约：新增 navigation.hot_titles、presenter.badge 六向落位、双色底交替 | V2.0: 新增 layout_policy（board_first_2026-12-20）与 photo/ending 视觉类型。"
 }
