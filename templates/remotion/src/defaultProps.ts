@@ -15,7 +15,7 @@ const theme: ThemeConfig = {
     divider: "rgba(246,243,236,0.12)",
   },
   typography: {
-    font_family: "Source Han Sans SC, Noto Sans SC, PingFang SC, sans-serif",
+    font_family: "Noto Serif CJK SC, Source Han Serif SC, Noto Serif SC, Songti SC, serif",
     title_px: { horizontal: 132, vertical: 104 },
     chapter_px: { horizontal: 72, vertical: 68 },
     point_px: { horizontal: 52, vertical: 46 },

@@ -31,7 +31,7 @@
     "dual_palette": "两套底色按章节交替：墨绿黑 ↔ 墨蓝夜，均避纯黑"
   },
   "typography": {
-    "font_family": "Source Han Sans SC, Noto Sans SC, PingFang SC, sans-serif",
+    "font_family": "Noto Serif CJK SC, Source Han Serif SC, Noto Serif SC, Songti SC, serif",
     "title_px": {
       "horizontal": 132,
       "vertical": 104
@@ -60,6 +60,6 @@
       "horizontal": 34,
       "vertical": 31
     },
-    "hot_title_font": "Noto Serif CJK SC, Source Han Serif SC, Songti SC, serif"
+    "hot_title_font": "Noto Serif CJK SC, Source Han Serif SC, Noto Serif SC, Songti SC, serif"
   }
 }

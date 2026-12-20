@@ -1,26 +1,19 @@
 import React from "react";
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { PresenterBadge } from "./PresenterBadge";
+import { AbsoluteFill, OffthreadVideo, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { ThemeConfig, fontOf } from "./theme";
 
 type Props = {
   theme: ThemeConfig;
   vertical?: boolean;
-  /** 竖屏宽度，用于字号换算 */
   width?: number;
-  /** 预告主标（如「平潭怎么接住这波」） */
+  heading?: string;
   nextTitle?: string;
-  /** 预告副标（一行小字） */
   nextSub?: string;
-  /** 账号名 */
   name?: string;
-  /** 账号定位 */
   tagline?: string;
-  /** 关注引导语 */
   follow?: string;
-  /** 章节进度，如 06/06 */
   progress?: string;
-  /** 真人头像 */
+  /** 真人原片（整幅全屏露出，不再用圆形头像） */
   videoSrc?: string;
   startFrom?: number;
   focus?: number;
@@ -30,159 +23,85 @@ type Props = {
   slot?: string;
 };
 
-const isLight = (hex: string): boolean => {
-  const h = (hex ?? "").replace("#", "");
-  if (h.length < 6) return false;
-  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
-};
-
 /**
- * V1.3 片尾关注卡（默认 4.5s）。
- * 结构：顶部进度小字 → 预告大字（「下一期」+ 主标）→ 圆形头像 → 关注条。
- * 原则：不喊「求关注」，用"下一期讲什么"换关注；头像只出一枚，不与画板头像重复。
+ * T-02 v2 片尾（2026-12-20 主公意见）：最后收尾要露出真人的整个画面。
+ * 全屏铺满真人原片（objectFit: cover），上下加柔和压暗保证字幕可读，
+ * 底部字幕上方叠一枚克制的关注胶囊；不再显示旧版预告大字卡片和圆头像。
  */
 export const EndingCard: React.FC<Props> = ({
   theme,
   vertical = true,
   width = 1080,
-  nextTitle = "下一期，讲一个更具体的",
-  nextSub = "把政策翻译成能落地的动作",
-  name = "AI旅者王文锋",
-  tagline = "16 年文旅老兵 · 两岸生意的一手观察",
-  follow = "关注我，看懂两岸生意",
-  progress = "06 / 06",
+  name = "海峡旅者王文锋",
+  tagline = "",
+  follow = "关注我，看懂两岸下一波商机",
   videoSrc,
   startFrom = 0,
-  focus = 0.33,
-  focusX = 0.55,
-  headRatio = 0.30,
-  srcAspect = 0.5625,
-  slot = "bottom_right",
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  // 字号基准：竖屏按 1080 宽、横屏按 1920 宽等比换算
   const unit = vertical ? width / 1080 : width / 1920;
-  const light = isLight(theme.colors.background);
-
-  const enter = spring({ frame, fps, config: { damping: 200 }, durationInFrames: Math.round(0.55 * fps) });
-  const slide = interpolate(enter, [0, 1], [26, 0]);
-  const fade = interpolate(frame, [Math.round(1.6 * fps), Math.round(2.2 * fps)], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-
-  const padX = (vertical ? 84 : 96) * unit;
-  const textColor = theme.colors.text_primary;
-  const sub = theme.colors.text_secondary;
+  const t = frame / fps;
+  const zoom = interpolate(t, [0, 6.5], [1.0, 1.025], { extrapolateRight: "clamp" });
+  const enter = spring({ frame: frame - Math.round(0.35 * fps), fps, config: { damping: 200 }, durationInFrames: Math.round(0.5 * fps) });
+  const slide = interpolate(enter, [0, 1], [18, 0]);
 
   return (
-    <AbsoluteFill style={{ paddingTop: vertical ? 520 : 140, paddingLeft: padX, paddingRight: padX, fontFamily: fontOf(theme) }}>
-      {/* 进度小字 */}
-      <div
-        style={{
-          fontSize: (vertical ? 26 : 24) * unit,
-          letterSpacing: (vertical ? 6 : 4) * unit,
-          color: theme.colors.accent,
-          fontWeight: 700,
-          opacity: enter,
-        }}
-      >
-        {progress}
-      </div>
+    <AbsoluteFill style={{ backgroundColor: theme.colors.background, fontFamily: fontOf(theme) }}>
+      {/* 真人整幅全屏 */}
+      {videoSrc ? (
+        <OffthreadVideo
+          src={videoSrc}
+          startFrom={startFrom}
+          style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }}
+        />
+      ) : (
+        <AbsoluteFill style={{ background: `linear-gradient(140deg, ${theme.colors.surface} 0%, ${theme.colors.background} 100%)` }} />
+      )}
 
-      {/* 主标 */}
-      <div style={{ marginTop: (vertical ? 26 : 18) * unit, opacity: enter, transform: `translateY(${slide}px)` }}>
-        <div style={{ fontSize: (vertical ? 30 : 26) * unit, color: sub, fontWeight: 600, letterSpacing: 2 }}>
-          下一期预告
-        </div>
-        <div
-          style={{
-            marginTop: (vertical ? 14 : 8) * unit,
-            fontSize: (vertical ? 70 : 62) * unit,
-            lineHeight: 1.18,
-            fontWeight: 900,
-            color: textColor,
-          }}
-        >
-          {nextTitle}
-        </div>
-        {nextSub ? (
-          <div style={{ marginTop: (vertical ? 18 : 12) * unit, fontSize: (vertical ? 32 : 26) * unit, color: sub, fontWeight: 500 }}>
-            {nextSub}
-          </div>
-        ) : null}
-      </div>
-
-      {/* 强调线 */}
-      <div
+      {/* 上端轻微压暗：让顶部爆款标题与导航条在亮背景上也清楚 */}
+      <AbsoluteFill
         style={{
-          marginTop: (vertical ? 42 : 30) * unit,
-          width: (vertical ? 132 : 120) * unit,
-          height: 4,
-          borderRadius: 2,
-          background: theme.colors.accent,
-          opacity: enter * 0.95,
-          transform: `scaleX(${enter})`,
-          transformOrigin: "left center",
+          background:
+            "linear-gradient(to bottom, rgba(4,10,9,0.55) 0%, rgba(4,10,9,0.20) 22%, rgba(4,10,9,0.0) 40%, rgba(4,10,9,0.0) 62%, rgba(4,10,9,0.66) 88%, rgba(4,10,9,0.82) 100%)",
+          pointerEvents: "none",
         }}
       />
 
-      {/* 关注条 */}
+      {/* 关注胶囊：位于字幕上方，不挡脸 */}
       <div
         style={{
-          marginTop: (vertical ? 64 : 44) * unit,
-          padding: `${(vertical ? 30 : 24) * unit}px ${(vertical ? 34 : 30) * unit}px`,
-          borderRadius: 22 * unit,
-          background: light ? "rgba(23,60,57,0.06)" : "rgba(255,255,255,0.07)",
-          border: `1px solid ${light ? "rgba(23,60,57,0.16)" : "rgba(255,255,255,0.14)"}`,
-          opacity: fade,
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: vertical ? 386 : 84,
           display: "flex",
-          alignItems: "center",
-          gap: 20 * unit,
+          justifyContent: "center",
+          padding: vertical ? "0 54px" : "0 120px",
+          opacity: enter,
+          transform: `translateY(${slide}px)`,
         }}
       >
         <div
           style={{
-            width: (vertical ? 56 : 48) * unit,
-            height: (vertical ? 56 : 48) * unit,
+            padding: vertical ? "15px 34px" : "12px 30px",
             borderRadius: 999,
-            background: theme.colors.accent,
-            color: light ? "#FFFFFF" : "#0B1512",
-            fontWeight: 900,
-            fontSize: (vertical ? 26 : 22) * unit,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
+            background: "rgba(6,10,18,0.62)",
+            border: "1px solid rgba(232,201,141,0.62)",
+            boxShadow: "0 10px 30px rgba(0,0,0,0.28)",
+            textAlign: "center",
           }}
         >
-          +
-        </div>
-        <div>
-          <div style={{ fontSize: (vertical ? 36 : 30) * unit, fontWeight: 800, color: textColor }}>{follow}</div>
-          <div style={{ marginTop: 6 * unit, fontSize: (vertical ? 24 : 20) * unit, color: sub, fontWeight: 500 }}>
-            {name} · {tagline}
+          <div style={{ fontSize: (vertical ? 38 : 32) * unit, fontWeight: 800, color: "#E8C98D", letterSpacing: 1, lineHeight: 1.25 }}>
+            {follow}
           </div>
+          {name ? (
+            <div style={{ marginTop: 4 * unit, fontSize: (vertical ? 24 : 20) * unit, fontWeight: 500, color: "rgba(255,255,255,0.86)" }}>
+              {name}{tagline ? ` · ${tagline}` : ""}
+            </div>
+          ) : null}
         </div>
       </div>
-
-      {/* 唯一一枚头像 */}
-      {videoSrc ? (
-        <PresenterBadge
-          src={videoSrc}
-          startFrom={startFrom}
-          theme={theme}
-          vertical={vertical}
-          size={vertical ? 300 : 336}
-          focus={focus}
-          focusX={focusX}
-          headRatio={headRatio}
-          srcAspect={srcAspect}
-          slot={slot}
-        />
-      ) : null}
     </AbsoluteFill>
   );
 };

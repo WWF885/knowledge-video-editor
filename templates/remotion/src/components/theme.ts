@@ -86,11 +86,13 @@ export type VideoProps = {
   presenterVideo?: string;
   /** 真人素材宽高比（width/height），用于头像取景计算 */
   presenterAspect?: number;
+  /** 2026-12-20：work 目录静态服务地址（presenter 与 media/ 共用） */
+  mediaBaseUrl?: string;
   bgm?: string;
 };
 
 export const fontOf = (t: ThemeConfig) =>
-  t.typography.font_family || "Source Han Sans SC, Noto Sans SC, sans-serif";
+  t.typography.font_family || "Noto Serif CJK SC, Source Han Serif SC, Noto Serif SC, Songti SC, serif";
 
 export const scaleFor = (layout: any) => {
   const width = layout?.resolution?.[0] ?? 1920;

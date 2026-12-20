@@ -124,7 +124,7 @@ export const HotTitle: React.FC<Props> = ({ theme, line, sub, index, total, vert
               filter: light
                 ? "drop-shadow(0 2px 0 rgba(255,255,255,0.55)) drop-shadow(0 1px 6px rgba(58,40,16,0.18))"
                 : "drop-shadow(0 3px 10px rgba(0,0,0,0.45))",
-              fontFamily: theme.typography.hot_title_font ?? "Noto Serif CJK SC, Source Han Serif SC, Songti SC, serif",
+              fontFamily: theme.typography.hot_title_font ?? "Noto Serif CJK SC, Source Han Serif SC, Noto Serif SC, Songti SC, serif",
             }}
           >
             {line}

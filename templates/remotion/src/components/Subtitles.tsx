@@ -42,7 +42,7 @@ export const SubtitleLine: React.FC<Props> = ({ item, theme, layout, vertical })
   const key = vertical ? "vertical" : "horizontal";
   const zhPx = Math.round(theme.typography.subtitle_zh_px[key] * (vertical ? 1 : s));
   const enPx = Math.round(theme.typography.subtitle_en_px[key] * (vertical ? 1 : s));
-  const top = vertical ? 1450 : 936;
+  const top = vertical ? 1580 : 936;
   const avail = (vertical ? 1080 : 1920) - (vertical ? 112 : 192) - (vertical ? 28 : 32);
   const zhFit = fit(item.zh, zhPx, avail);
   const enFit = fit(item.en, enPx, avail);
@@ -56,7 +56,7 @@ export const SubtitleLine: React.FC<Props> = ({ item, theme, layout, vertical })
       style={{
         position: "absolute",
         top,
-        bottom: vertical ? 200 : 36,
+        bottom: vertical ? 110 : 36,
         left: vertical ? 56 : 96,
         right: vertical ? 56 : 96,
         flexDirection: "column",

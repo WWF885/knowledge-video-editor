@@ -73,7 +73,7 @@ export const Cover: React.FC<Props> = ({
           justifyContent: "center",
           alignItems: "center",
           transform: `scale(${push}) translateY(${Math.round(-height * 0.04)}px)`,
-          fontFamily: fontOf(theme),
+          fontFamily: '"Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif SC", "Songti SC", serif',
           padding: `0 ${Math.round(width * 0.05)}px`,
         }}
       >
@@ -84,7 +84,7 @@ export const Cover: React.FC<Props> = ({
               key={i}
               style={{
                 fontSize: fs,
-                fontWeight: 700,
+                fontWeight: 900,
                 lineHeight: 1.06,
                 letterSpacing: Math.round(fs * 0.01),
                 /* 固定版式：第一行纯白、第二行香槟金，两行同字号 */
