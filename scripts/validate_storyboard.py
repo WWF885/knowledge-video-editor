@@ -30,7 +30,7 @@ import kve_common as k
 VALID_VISUALS = {
     "cover", "presenter", "presenter_pip", "keyword", "flow_steps", "mindmap", "compare",
     "chart", "org_tree", "timeline", "screencast", "map", "icon_story", "cards", "citation",
-    "simulation", "broll", "whiteboard", "number_roll", "causal_chain", "summary",
+    "simulation", "broll", "photo", "whiteboard", "number_roll", "causal_chain", "summary", "ending",
 }
 
 CJK_OR_WORD = re.compile(r"[\u4e00-\u9fff]|[A-Za-z0-9]+")
@@ -138,6 +138,14 @@ def check_scenes(sb, r: Result):
         vt = sc.get("visual_type")
         if vt not in VALID_VISUALS:
             r.err("SCENE_TYPE", f"{sid} visual_type「{vt}」不合法", f"取值见 {sorted(VALID_VISUALS)}")
+
+        # 2026-12-20：图库媒体镜头必须有素材地址 + 授权署名（MediaScene 渲染依赖）
+        if vt in ("photo", "broll"):
+            mc = sc.get("content") or {}
+            if not mc.get("src"):
+                r.err("MEDIA_SRC", f"{sid} {vt} 缺少 content.src")
+            if not mc.get("credit"):
+                r.err("MEDIA_CREDIT", f"{sid} {vt} 缺少 content.credit（图库授权署名）")
 
         if i == 0 and vt != "cover":
             r.err("SCENE_NO_COVER", "第一个镜头必须是 cover")

@@ -60,7 +60,7 @@ def ensure_remotion(log):
     if not node or not npx:
         log("没有 node/npx，无法渲染画面。请安装 Node 18+ 并 cd templates/remotion && npm install", "err")
         return False
-    if not (REMOTION_DIR / "node_modules").exists():
+    if not (REMOTION_DIR / "node_modules").exists() and not shutil.which("remotion"):
         log("Remotion 依赖未安装：cd templates/remotion && npm install", "err")
         return False
     return True
@@ -88,11 +88,15 @@ def render_still(props_path, out_png, log) -> bool:
     return True
 
 
-def render_video(props_path, out_video, concurrency=4, log=None) -> bool:
+def render_video(props_path, out_video, concurrency=3, log=None, video_bitrate=None) -> bool:
     cmd = ["npx", "remotion", "render", "src/index.ts", "KnowledgeVideo", out_video,
-           f"--props={props_path}", "--codec=h264", "--crf=18",
-           f"--concurrency={concurrency}", "--log=error"]
-    r = k.run(cmd, timeout=7200, cwd=str(REMOTION_DIR))
+           f"--props={props_path}", "--codec=h264"]
+    if video_bitrate:
+        cmd.append(f"--video-bitrate={video_bitrate}")
+    else:
+        cmd.append("--crf=18")
+    cmd += [f"--concurrency={concurrency}", "--log=error"]
+    r = k.run(cmd, timeout=21600, cwd=str(REMOTION_DIR))
     if r.returncode != 0:
         (log or print)(f"Remotion 渲染失败：{r.stderr.strip()[-800:]}", "err")
         return False
@@ -112,7 +116,7 @@ def mux_audio(silent_video, audio_src, out_path, bgm=None, bgm_db=-22, target_lu
                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out_path]
     else:
         cmd = ["ffmpeg", "-y", "-i", silent_video, "-i", audio_src,
-               "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+               "-map", "0:v", "-map", "1:a", "-af", "apad", "-c:v", "copy",
                "-c:a", "aac", "-b:a", "192k", "-shortest",
                "-movflags", "+faststart", out_path]
     r = k.run(cmd, timeout=1800)
@@ -137,7 +141,18 @@ def main():
     ap.add_argument("--silent-only", action="store_true", help="只渲画面不混音")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--skip-validate", action="store_true")
+    ap.add_argument("--video-bitrate", default=None, help="目标视频码率，如 6M；给了就替代 --crf")
     args = ap.parse_args()
+
+    # 2026-12-20：Remotion 子进程 cwd 是 templates/remotion，相对路径的 --out/--cover 会落错目录 → 统一转绝对
+    args.storyboard = str(Path(args.storyboard).resolve())
+    if args.audio:
+        args.audio = str(Path(args.audio).resolve())
+    if args.presenter:
+        args.presenter = str(Path(args.presenter).resolve())
+    args.out = str(Path(args.out).resolve())
+    if args.cover:
+        args.cover = str(Path(args.cover).resolve())
 
     log = k.Log()
     sb = k.read_json(args.storyboard)
@@ -161,6 +176,8 @@ def main():
         httpd, port = _serve_dir(src_path.parent)
         props["presenterVideo"] = f"http://127.0.0.1:{port}/{src_path.name}"
         props["presenterLocalPath"] = str(src_path)
+        # 同一静态服务同时托管 work/media/**（photo/broll 的 content.src 形如 media/xxx.jpg）
+        props["mediaBaseUrl"] = f"http://127.0.0.1:{port}"
         # 头像取景需要真实宽高比，否则圆内会裁掉额头/肩膀
         try:
             pm = k.probe(src_path)
@@ -169,7 +186,7 @@ def main():
         except Exception:
             pass
     work = k.ensure_dir(Path(args.out).parent / "work" if Path(args.out).parent != Path(".") else "work")
-    props_path = Path(work) / "render_props.json"
+    props_path = (Path(work) / "render_props.json").resolve()
     k.write_json(props_path, props)
     log(f"props → {props_path}（主题 {props['theme']['id']}，"
         f"{props['resolution'][0]}×{props['resolution'][1]}，{len(sb.get('storyboard', []))} 镜头）")
@@ -192,7 +209,7 @@ def main():
         return
 
     silent = Path(out_dir) / "_silent.mp4"
-    if not render_video(str(props_path), str(silent), log=log):
+    if not render_video(str(props_path), str(silent), log=log, video_bitrate=args.video_bitrate):
         sys.exit(5)
     log(f"画面渲完 → {silent}", "ok")
 

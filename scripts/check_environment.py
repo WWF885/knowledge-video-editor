@@ -83,8 +83,16 @@ def check_fonts():
                 found.append(f.name)
     cjk = [f for f in found if any(key in f.lower() for key in
             ("noto", "sourcehan", "source-han", "pingfang", "songti", "heiti", "alibaba", "siyuan"))]
-    return {"total": len(found), "cjk_candidates": cjk[:10],
-            "ok": bool(cjk), "hint": None if cjk else "把中文字体放入 assets/fonts/"}
+    serif = [f for f in cjk if any(key in f.lower() for key in
+            ("serif", "songti", "sourcehanserif", "source-han-serif", "notoserif"))]
+    if not cjk:
+        hint = "安装思源宋体（Noto Serif CJK SC / Source Han Serif SC）或把字体放入 assets/fonts/"
+    elif not serif:
+        hint = "V2.0 默认正文为思源宋体：建议安装 Noto Serif CJK SC / Source Han Serif SC"
+    else:
+        hint = None
+    return {"total": len(found), "cjk_candidates": cjk[:10], "serif_candidates": serif[:10],
+            "ok": bool(cjk), "serif_ok": bool(serif), "hint": hint}
 
 
 def check_disk(path="."):
@@ -131,6 +139,8 @@ def main():
         warnings.append("Remotion 未安装，无法渲染可视化合成")
     if not report["fonts"]["ok"]:
         warnings.append("未找到中文字体，字幕会方框")
+    elif not report["fonts"].get("serif_ok", True):
+        warnings.append(report["fonts"].get("hint") or "未找到思源宋体，正文将回退到无衬线字体")
 
     report["blockers"] = blockers
     report["warnings"] = warnings
@@ -148,7 +158,7 @@ def main():
             print(f"  {'✓' if v['found'] else '×'} {n:<10} {v['path'] or ''}")
         print(f"\n转写引擎：{report['transcribe']['engine'] or '无'}")
         print(f"渲染器：node={report['renderer']['node']} remotion={report['renderer']['remotion_installed']}")
-        print(f"字体：{report['fonts']['total']} 个，中文候选 {len(report['fonts']['cjk_candidates'])} 个")
+        print(f"字体：{report['fonts']['total']} 个，中文候选 {len(report['fonts']['cjk_candidates'])} 个，思源宋体候选 {len(report['fonts'].get('serif_candidates', []))} 个")
         print(f"磁盘：剩余 {report['disk'].get('free_gb')} GB")
         if blockers:
             print("\n阻塞项（必须先解决）：")
