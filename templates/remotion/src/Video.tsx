@@ -4,12 +4,15 @@ import { Backdrop } from "./components/Backdrop";
 import { ChapterCut } from "./components/ChapterCut";
 import { Cover } from "./components/Cover";
 import { EndingCard } from "./components/EndingCard";
+import { EndingImage } from "./components/EndingImage";
 import { HotTitle } from "./components/HotTitle";
 import { MediaScene } from "./components/MediaScene";
 import { Navigation } from "./components/Navigation";
 import { PresenterBadge } from "./components/PresenterBadge";
 import { planBadges } from "./components/badgePlan";
 import { PresenterFrame } from "./components/PresenterFrame";
+import { SidePresenter } from "./components/SidePresenter";
+import { FloatPresenter } from "./components/FloatPresenter";
 import { SubtitleLine } from "./components/Subtitles";
 import { VisualScene } from "./components/VisualScene";
 import { Scene, ThemeConfig, VideoProps } from "./components/theme";
@@ -19,24 +22,38 @@ const sceneComponent = (
   props: VideoProps,
   vertical: boolean,
   theme: ThemeConfig,
-  avoid?: { left?: number; right?: number; bottom?: number; top?: number },
+  avoid?: { left?: number; right?: number; bottom?: number; top?: number; scale?: number; stack?: boolean },
   badgeOn = false,
   badgeReserve = 295
 ): React.ReactNode => {
   if (scene.visual_type === "cover") {
+    const mediaRoot = (props.mediaBaseUrl ?? "").replace(/\/+$/, "");
+    const coverImg = !vertical && props.storyboard.cover?.image_src
+      ? `${mediaRoot}/${String(props.storyboard.cover.image_src).replace(/^\/+/, "")}`
+      : undefined;
+    const coverBg = !coverImg && !vertical && props.storyboard.cover?.bg_src
+      ? `${mediaRoot}/${String(props.storyboard.cover.bg_src).replace(/^\/+/, "")}`
+      : undefined;
     return (
       <Cover
         theme={theme}
         lines={scene.content?.title_lines ?? props.storyboard.cover.lines}
         vertical={vertical}
-        videoSrc={props.presenterVideo}
+        videoSrc={coverBg || props.presenterVideo}
         startFrom={0}
+        imageSrc={coverImg}
+        imageLayout={props.storyboard.cover?.image_layout}
       />
     );
   }
   if (scene.visual_type === "ending") {
     if (props.storyboard.ending?.enabled === false) return null;
     const e = scene.content ?? {};
+    if (e.image_src) {
+      const mediaRoot = (props.mediaBaseUrl ?? "").replace(/\/+$/, "");
+      const imageSrc = `${mediaRoot}/${String(e.image_src).replace(/^\/+/, "")}`;
+      return <EndingImage imageSrc={imageSrc} />;
+    }
     return (
       <EndingCard
         theme={theme}
@@ -132,6 +149,41 @@ const isLight = (hex: string): boolean => {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
 };
 
+/** T-15 横屏 v2：知识看板外框（与真人小框左右交替）。坐标按 1920×1080 固定，随 ratio scale。 */
+const BoardPanel: React.FC<{ theme: ThemeConfig; presenterSide: "left" | "right" }> = ({ theme, presenterSide }) => {
+  const shell: React.CSSProperties = {
+    position: "absolute",
+    top: 132,
+    bottom: 152,
+    borderRadius: 30,
+    background: "linear-gradient(155deg, rgba(31,46,42,0.78) 0%, rgba(12,26,24,0.56) 58%, rgba(10,22,28,0.62) 100%)",
+    border: `1px solid ${theme.colors.accent}30`,
+    boxShadow: "0 26px 64px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.06)",
+    overflow: "hidden",
+  };
+  if (presenterSide === "left") {
+    // 真人小框在左 → 知识看板在右
+    Object.assign(shell, { left: 424, right: 68 });
+  } else {
+    Object.assign(shell, { left: 68, right: 424 });
+  }
+  return (
+    <div style={shell}>
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 34,
+          width: 4,
+          height: 92,
+          borderRadius: 2,
+          background: `linear-gradient(to bottom, ${theme.colors.accent}cc, ${theme.colors.accent}22)`,
+        }}
+      />
+    </div>
+  );
+};
+
 export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
   const sb = props.storyboard;
   const fps = useVideoConfig().fps;
@@ -144,7 +196,11 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
   const chapters = sb.navigation?.chapters ?? [];
   const hotTitles = sb.navigation?.hot_titles ?? {};
   const hasHot = Object.keys(hotTitles).length > 0;
-  const showNav = navEnabled && t >= coverEnd + 0.3 && chapters.length >= 3;
+  // T-13 横屏 v3：尾帧图期间隐藏导航（整屏只显示尾帧图，保持 1.0s 静止）
+  const endingImgScene = sb.storyboard.find((s) => s.visual_type === "ending" && s.content?.image_src);
+  const endingImgStart = endingImgScene ? endingImgScene.start : Number.POSITIVE_INFINITY;
+  const showHot = hasHot && t < endingImgStart - 0.001;
+  const showNav = navEnabled && t >= coverEnd + 0.3 && t < endingImgStart - 0.001 && chapters.length >= 3;
 
   const chIdx = (chapter?: string) => Math.max(0, chapters.indexOf(chapter ?? (chapters[0] ?? "")));
   /** V1.1 双色谱：奇章换第二套主题（浅色高级色），偶章回到主色 */
@@ -190,8 +246,47 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
   // 2026-12-20 v6：小框 长:宽 = 4:3（高:宽），221×295
   const rectW = Math.round(D * 0.85);
   const rectH = Math.round(rectW * 4 / 3);
+
+  // T-13 横屏侧边真人竖条（side_presenter_16x9）：连续 side_presenter=true 的镜头合并为一段，
+  // 段首入场一次、段内常驻；其余镜头（b-roll 全屏）不叠真人。
+  const sideMode = !vertical && sb.layout_policy?.mode === "side_presenter_16x9";
+  const SIDE_W = Number(sb.presenter?.width_px ?? 608);
+
+  // T-15 横屏 v2（float_presenter_16x9）：真人 = 导航条下方悬浮小框，随知识看板左右交替
+  const floatMode = !vertical && sb.layout_policy?.mode === "float_presenter_16x9";
+  const FLOAT_W = Number(sb.presenter?.box?.width_px ?? 312);
+  const FLOAT_H = Number(sb.presenter?.box?.height_px ?? 555);
+  const FLOAT_TOP = Number(sb.presenter?.box?.top_px ?? 156);
+  const FLOAT_M = Number(sb.presenter?.box?.margin_px ?? 68);
+  const floatSideMap = new Map<string, "left" | "right">();
+  if (floatMode) {
+    let k = 0;
+    for (const s of sb.storyboard) {
+      if (s.content?.side_presenter === true) {
+        const forced = s.content?.presenter_side;
+        floatSideMap.set(s.scene_id, forced === "left" || forced === "right" ? forced : k % 2 === 0 ? "left" : "right");
+        k++;
+      }
+    }
+  }
+  const sideRuns: Array<{ start: number; end: number; ids: string[] }> = [];
+  const sideIdSet = new Set<string>();
+  if (sideMode) {
+    let cur: { start: number; end: number; ids: string[] } | null = null;
+    for (const s of sb.storyboard) {
+      const on = s.content?.side_presenter === true;
+      if (on) {
+        if (!cur) cur = { start: s.start, end: s.end, ids: [s.scene_id] };
+        else { cur.end = s.end; cur.ids.push(s.scene_id); }
+        sideIdSet.add(s.scene_id);
+      } else if (cur) { sideRuns.push(cur); cur = null; }
+    }
+    if (cur) sideRuns.push(cur);
+  }
   const endT = sb.duration ?? sb.storyboard[sb.storyboard.length - 1]?.end ?? 0;
-  const fadeOut = interpolate(t, [endT - 0.7, endT - 0.05], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const fadeOut = sb.ending?.no_fade
+    ? 0
+    : interpolate(t, [endT - 0.7, endT - 0.05], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
   const navTop = hasHot ? (vertical ? 382 : 126) : undefined;
 
@@ -217,10 +312,32 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
         const from = Math.round(scene.start * fps);
         const dur = Math.max(1, Math.round((scene.end - scene.start) * fps));
         const inBadgeRun = badgeIdSet.has(scene.scene_id);
-        const avoid = inBadgeRun ? { bottom: Math.max(0, rectH - 110) } : {};
+        const inSide = sideIdSet.has(scene.scene_id);
+        const floatSide = floatMode ? floatSideMap.get(scene.scene_id) : undefined;
+        // 侧边竖条模式：左让 608px（padLeft=96+608=704）；right=-344 抵消横屏旧的右上头像预留（padRight=96）；底部再让 30px 给字幕
+        // T-15 v2 悬浮小框模式：知识看板装在 1428×796 面板内（与真人小框左右交替），
+        //   小框在左：内容 padLeft=476 / padRight=120（avoid.left=380, right=-320）
+        //   小框在右：内容 padLeft=120 / padRight=476（avoid.left=24, right=36）
+        //   面板上下内缩：paddingTop=168 / paddingBottom=182（avoid.top=-8, bottom=52）
+        const floatAvoid = floatSide
+          ? floatSide === "left"
+            ? { left: 380, right: -320, top: -8, bottom: 52, scale: 1.2, panel: true, stack: ["flow_steps", "keyword"].includes(scene.visual_type), fit: ["cards", "compare", "citation"].includes(scene.visual_type) }
+            : { left: 24, right: 36, top: -8, bottom: 52, scale: 1.2, panel: true, stack: ["flow_steps", "keyword"].includes(scene.visual_type), fit: ["cards", "compare", "citation"].includes(scene.visual_type) }
+          : {};
+        const avoid = floatMode
+          ? floatAvoid
+          : inSide
+          ? {
+              left: SIDE_W, right: -344, bottom: 30,
+              scale: scene.visual_type === "keyword" ? 1 : 1.2,
+              stack: scene.visual_type === "flow_steps",
+              fit: ["cards", "compare", "citation"].includes(scene.visual_type),
+            }
+          : inBadgeRun ? { bottom: Math.max(0, rectH - 110) } : {};
         const th = themeOf(chIdx(scene.chapter));
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur} name={scene.scene_id}>
+            {floatSide ? <BoardPanel theme={th} presenterSide={floatSide} /> : null}
             {sceneComponent(scene, props, vertical, th, avoid, inBadgeRun, rectH)}
           </Sequence>
         );
@@ -254,6 +371,51 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
         );
       })}
 
+      {/* T-13 横屏侧边真人竖条：按段常驻（看板 / 开场 / 片尾），b-roll 段不叠 */}
+      {sideRuns.map((r) => {
+        const first = sb.storyboard.find((s) => s.scene_id === r.ids[0]);
+        if (!first) return null;
+        const from = Math.round(r.start * fps);
+        const dur = Math.max(1, Math.round((r.end - r.start) * fps));
+        const th = themeOf(chIdx(first.chapter));
+        return (
+          <Sequence key={`side-${r.ids[0]}`} from={from} durationInFrames={dur} name={`side-${r.ids[0]}`}>
+            <SidePresenter
+              videoSrc={props.presenterVideo ?? ""}
+              startFrom={Math.round(Number(first.content?.mediaStart ?? first.start) * fps)}
+              theme={th}
+              width={SIDE_W}
+            />
+          </Sequence>
+        );
+      })}
+
+      {/* T-15 横屏 v2：真人悬浮小框（导航条下方，随看板左右交替；每镜单独入场，换边更明显） */}
+      {floatMode
+        ? sb.storyboard
+            .filter((s) => floatSideMap.has(s.scene_id))
+            .map((scene) => {
+              const from = Math.round(scene.start * fps);
+              const dur = Math.max(1, Math.round((scene.end - scene.start) * fps));
+              const th = themeOf(chIdx(scene.chapter));
+              return (
+                <Sequence key={`float-${scene.scene_id}`} from={from} durationInFrames={dur} name={`float-${scene.scene_id}`}>
+                  <FloatPresenter
+                    videoSrc={props.presenterVideo ?? ""}
+                    startFrom={Math.round(Number(scene.content?.mediaStart ?? scene.start) * fps)}
+                    theme={th}
+                    side={floatSideMap.get(scene.scene_id) ?? "left"}
+                    width={FLOAT_W}
+                    height={FLOAT_H}
+                    top={FLOAT_TOP}
+                    marginX={FLOAT_M}
+                    credentials={sb.presenter?.credentials}
+                  />
+                </Sequence>
+              );
+            })
+        : null}
+
       {/* 章节切换：一束光扫过 */}
       {ranges.map((r, i) =>
         i > 0 ? (
@@ -272,12 +434,15 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
             layout={props.layout}
             vertical={vertical}
             topOffset={navTop}
+            leftOffset={sideMode ? SIDE_W : 0}
+            notes={sb.navigation?.chapter_notes}
+            wide={floatMode}
           />
         </Sequence>
       ) : null}
 
       {/* 顶部柔光：让艺术大字在真人画面上也稳（浅色章用柔白、深色章用柔暗） */}
-      {hasHot ? (
+      {showHot ? (
         <Sequence from={0} durationInFrames={Number.MAX_SAFE_INTEGER}>
           <AbsoluteFill
             style={{
@@ -291,8 +456,8 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
         </Sequence>
       ) : null}
 
-      {/* 爆款标题：V1.4 常驻——固定在导航条上方空白带，随章节切换重新擦入 */}
-      {hasHot
+      {/* 爆款标题：V1.4 常驻——固定在导航条上方空白带，随章节切换重新擦入；尾帧图出现后隐藏 */}
+      {showHot
         ? (() => {
             const chName = activeScene?.chapter ?? chapters[0];
             const ht = hotTitles[chName];
@@ -322,7 +487,7 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
         const th = themeOf(ri < 0 ? 0 : ri);
         return (
           <Sequence key={item.id} from={from} durationInFrames={dur} name={item.id}>
-            <SubtitleLine item={item} theme={th} layout={props.layout} vertical={vertical} />
+            <SubtitleLine item={item} theme={th} layout={props.layout} vertical={vertical} leftOffset={sideMode ? SIDE_W : 0} />
           </Sequence>
         );
       })}

@@ -1,0 +1,23 @@
+{
+  "name": "主公指定素材总库（最高优先级）",
+  "root_url": "https://my.feishu.cn/drive/folder/Oywtf53i8l7Gg8dxV7WcJyWAncg",
+  "root_folder_token": "Oywtf53i8l7Gg8dxV7WcJyWAncg",
+  "subfolders": {
+    "01_自有素材（主公上传）": "QPrNf1PwClCTyydPsjJcKBNwnCc",
+    "02_图库素材（Pexels等）": "HrttfP9LGljICZd5nsmc2fZTn2c",
+    "03_个人形象": "Q7pgfNa4pl3EaadYv3PcNPB0nCc"
+  },
+  "supported_kinds": [
+    "video",
+    "image"
+  ],
+  "priority_order": [
+    "feishu_priority",
+    "local_library",
+    "feishu_03_library",
+    "external_fetch"
+  ],
+  "require_semantic_match": true,
+  "require_orientation_match": true,
+  "orientation_rule": "竖屏只用竖版(height>width)，横屏只用横版(width>height)，以实际像素宽高为准，禁止硬裁凑数"
+}

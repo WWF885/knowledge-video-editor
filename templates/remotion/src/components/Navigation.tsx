@@ -10,6 +10,11 @@ type Props = {
   vertical?: boolean;
   /** V1.1：顶部有爆款标题时导航条整体下移 */
   topOffset?: number;
+  /** T-13 横屏侧边真人竖条：导航条整体右移让出竖条宽度 */
+  leftOffset?: number;
+  /** T-15 横屏 v2：全屏居中加宽 + 章节概述副行（每章 name + 一句 note） */
+  notes?: string[];
+  wide?: boolean;
 };
 
 /**
@@ -18,7 +23,7 @@ type Props = {
  * 已完成章保留一个强调色圆点，未开始章低调处理；底部一条极细的整片进度线。
  * 尺寸：竖屏高 76、距顶 230（封面期间由父组件隐藏）；横屏高 84、距顶 20，占高 ≤8%。
  */
-export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layout, vertical, topOffset }) => {
+export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layout, vertical, topOffset, leftOffset = 0, notes, wide = false }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = scaleFor(layout);
@@ -28,12 +33,14 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
   const lightTheme =
     (0.299 * parseInt(_bg.slice(0, 2), 16) + 0.587 * parseInt(_bg.slice(2, 4), 16) + 0.114 * parseInt(_bg.slice(4, 6), 16)) / 255 > 0.6;
 
-  const marginX = vertical ? 40 : 96;
+  const hasNotes = !vertical && Array.isArray(notes) && notes.length > 0;
+  const marginX = vertical ? 40 : wide ? 64 : 96;
   const height = Math.round((vertical ? 76 : 84) * (vertical ? 1 : s));
   const pad = Math.round(8 * (vertical ? 1 : s));
-  const barW = resW - marginX * 2;
+  const barW = resW - marginX * 2 - leftOffset;
   const chipW = barW / Math.max(1, chapters.length);
-  const fontPx = Math.round((vertical ? 27 : 28) * (vertical ? 1 : s));
+  const fontPx = Math.round((vertical ? 27 : hasNotes ? 25 : 28) * (vertical ? 1 : s));
+  const notePx = Math.round(17 * (vertical ? 1 : s));
 
   // 切章时强调块平滑滑动（0.4s）
   const fromRef = useRef(activeIndex);
@@ -58,7 +65,7 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
       style={{
         position: "absolute",
         top: topOffset ?? (vertical ? 230 : 20),
-        left: marginX,
+        left: marginX + leftOffset,
         right: marginX,
         height,
         borderRadius: height / 2,
@@ -106,31 +113,78 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
               gap: Math.round(fontPx * 0.34),
             }}
           >
-            <span
-              style={{
-                width: active ? 8 : 6,
-                height: active ? 8 : 6,
-                borderRadius: 4,
-                background: done || active ? theme.colors.accent : "transparent",
-                border: done || active
-                  ? `1px solid ${theme.colors.accent}`
-                  : `1px solid ${lightTheme ? "rgba(23,60,57,0.22)" : "rgba(255,255,255,0.22)"}`,
-                opacity: active ? 1 : done ? 0.9 : 0.6,
-                flex: "0 0 auto",
-              }}
-            />
-            <span
-              style={{
-                fontSize: fontPx,
-                fontWeight: active ? 800 : 600,
-                letterSpacing: 0.5,
-                color: active ? theme.colors.text_primary : theme.colors.text_secondary,
-                opacity: active ? 1 : done ? 0.88 : 0.52,
-                whiteSpace: "nowrap",
-              }}
-            >
-              {c}
-            </span>
+            {hasNotes ? (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", lineHeight: 1.12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span
+                    style={{
+                      width: active ? 8 : 6,
+                      height: active ? 8 : 6,
+                      borderRadius: 4,
+                      background: done || active ? theme.colors.accent : "transparent",
+                      border: done || active
+                        ? `1px solid ${theme.colors.accent}`
+                        : `1px solid ${lightTheme ? "rgba(23,60,57,0.22)" : "rgba(255,255,255,0.22)"}`,
+                      opacity: active ? 1 : done ? 0.9 : 0.6,
+                      flex: "0 0 auto",
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontSize: fontPx,
+                      fontWeight: active ? 800 : 600,
+                      letterSpacing: 0.6,
+                      color: active ? theme.colors.text_primary : theme.colors.text_secondary,
+                      opacity: active ? 1 : done ? 0.88 : 0.58,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {c}
+                  </span>
+                </div>
+                <span
+                  style={{
+                    marginTop: 3,
+                    fontSize: notePx,
+                    fontWeight: active ? 700 : 500,
+                    letterSpacing: 0.4,
+                    color: active ? theme.colors.accent : theme.colors.text_secondary,
+                    opacity: active ? 0.98 : done ? 0.74 : 0.46,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {notes?.[i] ?? ""}
+                </span>
+              </div>
+            ) : (
+              <>
+                <span
+                  style={{
+                    width: active ? 8 : 6,
+                    height: active ? 8 : 6,
+                    borderRadius: 4,
+                    background: done || active ? theme.colors.accent : "transparent",
+                    border: done || active
+                      ? `1px solid ${theme.colors.accent}`
+                      : `1px solid ${lightTheme ? "rgba(23,60,57,0.22)" : "rgba(255,255,255,0.22)"}`,
+                    opacity: active ? 1 : done ? 0.9 : 0.6,
+                    flex: "0 0 auto",
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: fontPx,
+                    fontWeight: active ? 800 : 600,
+                    letterSpacing: 0.5,
+                    color: active ? theme.colors.text_primary : theme.colors.text_secondary,
+                    opacity: active ? 1 : done ? 0.88 : 0.52,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {c}
+                </span>
+              </>
+            )}
           </div>
         );
       })}

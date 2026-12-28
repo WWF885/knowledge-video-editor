@@ -2,7 +2,7 @@ import React from "react";
 
 import { SubItem, ThemeConfig, fontOf, scaleFor } from "./theme";
 
-type Props = { item: SubItem; theme: ThemeConfig; layout: any; vertical?: boolean };
+type Props = { item: SubItem; theme: ThemeConfig; layout: any; vertical?: boolean; leftOffset?: number };
 
 /** 浅色主题上字幕要换浅底，否则深字压深底看不清。 */
 const isLightTheme = (hex: string): boolean => {
@@ -37,13 +37,14 @@ const rich = (text: string, theme: ThemeConfig): React.ReactNode => {
   );
 };
 
-export const SubtitleLine: React.FC<Props> = ({ item, theme, layout, vertical }) => {
+export const SubtitleLine: React.FC<Props> = ({ item, theme, layout, vertical, leftOffset = 0 }) => {
   const s = scaleFor(layout);
   const key = vertical ? "vertical" : "horizontal";
   const zhPx = Math.round(theme.typography.subtitle_zh_px[key] * (vertical ? 1 : s));
   const enPx = Math.round(theme.typography.subtitle_en_px[key] * (vertical ? 1 : s));
   const top = vertical ? 1580 : 936;
-  const avail = (vertical ? 1080 : 1920) - (vertical ? 112 : 192) - (vertical ? 28 : 32);
+  // T-13 横屏侧边真人竖条：字幕只在右侧知识区内居中，leftOffset=竖条宽度 608
+  const avail = (vertical ? 1080 : 1920) - (vertical ? 112 : 192) - (vertical ? 28 : 32) - leftOffset;
   const zhFit = fit(item.zh, zhPx, avail);
   const enFit = fit(item.en, enPx, avail);
   const light = isLightTheme(theme.colors.background);
@@ -57,7 +58,7 @@ export const SubtitleLine: React.FC<Props> = ({ item, theme, layout, vertical })
         position: "absolute",
         top,
         bottom: vertical ? 110 : 36,
-        left: vertical ? 56 : 96,
+        left: vertical ? 56 : 96 + leftOffset,
         right: vertical ? 56 : 96,
         flexDirection: "column",
         justifyContent: "flex-start",

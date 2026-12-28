@@ -238,6 +238,24 @@ def check_ratio(sb, r: Result):
         r.err("RATIO", f"aspect_ratio「{ratio}」不支持")
 
 
+
+def check_media_unique(sb, r: Result):
+    """R-25：同一期成片内，同一素材（license_id / src）只允许出现一次。"""
+    seen = {}
+    for sc in sb.get("storyboard") or []:
+        if sc.get("visual_type") not in ("broll", "photo"):
+            continue
+        c = sc.get("content") or {}
+        key = c.get("license_id") or c.get("src")
+        if not key:
+            continue
+        if key in seen:
+            r.err("DUP_MEDIA", f"素材「{key}」重复使用：{seen[key]} 与 {sc.get('scene_id','?')}",
+                  "同一期成片同一素材只允许出现一次；换用素材库中未使用的语义匹配素材")
+        else:
+            seen[key] = sc.get("scene_id", "?")
+
+
 def main():
     ap = argparse.ArgumentParser(description="分镜校验")
     ap.add_argument("--storyboard", required=True)
@@ -260,6 +278,7 @@ def main():
         check_nav(sb, r)
         check_subs(sb, r)
         check_scenes(sb, r)
+        check_media_unique(sb, r)
         check_presenter(sb, r)
 
     if args.json:

@@ -364,7 +364,7 @@
     "layout_policy": {
       "type": "object",
       "additionalProperties": true,
-      "description": "V2.0 看板优先模式：mode=board_first_2026-12-20 时启用 4:3 小框 above_sub、看板段 8–10s、素材 badge_off、片尾 full_presenter 与 19 项硬指标；不写 mode 则保持 V1.4 旧逻辑。",
+      "description": "V2.0 看板优先模式：mode=board_first_2026-12-20 时启用 4:3 小框 above_sub、看板段 8–10s、素材 badge_off、片尾 full_presenter；V2.11 起质检为 20 项硬指标；不写 mode 则保持 V1.4 旧逻辑。",
       "properties": {
         "mode": {
           "type": "string",

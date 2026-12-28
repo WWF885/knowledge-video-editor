@@ -15,6 +15,7 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 import tempfile
 from pathlib import Path
 
@@ -24,7 +25,7 @@ import kve_common as k
 DEDUCT = {
     "decode": 30, "ratio": 5, "duration": 3, "audio_missing": 12, "loudness": 3,
     "first_black": 12, "cover_missing": 6, "cover_text": 4, "nav": 5, "theme": 4,
-    "sub_overflow": 2, "sub_missing": 4, "anim": 4, "sfx": 2, "layout_run": 2,
+    "sub_overflow": 2, "sub_missing": 4, "anim": 4, "sfx": 2, "layout_run": 2, "dup_media": 6,
 }
 
 
@@ -358,6 +359,13 @@ def storyboard_checks(sb, rep):
             bad_lic = [s.get("scene_id") for s in media if (s.get("content") or {}).get("license_id") not in ids]
             rep.hard("配图授权可查（Pixabay/自有素材台账）", bool(media) and not bad_lic,
                      f"{len(media)} 个媒体镜头；无授权记录 {len(bad_lic)} 个")
+            # R-25：同一期成片内同一素材只允许出现一次
+            lic_ids = [(s.get("content") or {}).get("license_id") or (s.get("content") or {}).get("src") for s in media]
+            dup_media = [mid for mid, n in Counter(lic_ids).items() if n > 1]
+            rep.hard("全片素材不复用（同一素材仅出现一次）", bool(media) and not dup_media,
+                     f"媒体镜头 {len(media)} 个 · 唯一素材 {len(set(lic_ids))} 个 · 重复 {len(dup_media)} 个")
+            if dup_media:
+                rep.cut("dup_media", f"同一素材重复出现：{dup_media[:3]}", "换用素材库中未使用的语义匹配素材，全片同一素材只出现一次")
         except Exception as e:
             rep.hard("配图授权可查（Pixabay/自有素材台账）", False, f"读取 index.json 失败：{e}")
     else:

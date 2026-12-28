@@ -8,7 +8,7 @@ type Props = {
   layout: any;
   vertical?: boolean;
   /** V1.1：为真人头像让位的额外内边距（由 Video 层按落位计算） */
-  avoid?: { left?: number; right?: number; bottom?: number; top?: number };
+  avoid?: { left?: number; right?: number; bottom?: number; top?: number; scale?: number; stack?: boolean; fit?: boolean; panel?: boolean };
 };
 
 const T = (n: number): number => Math.round(n * 1.20);
@@ -44,7 +44,8 @@ const heading = (theme: ThemeConfig, size: number): CSSProperties => ({
 export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, avoid }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const s = scaleFor(layout);
+  // T-13 横屏侧边竖条模式：右侧知识区较窄，字号按 avoid.scale 放大（1.2×）保证远看可读
+  const s = scaleFor(layout) * (avoid?.scale ?? 1);
   const t = frame / fps;
   const c = scene.content ?? {};
   const vt = scene.visual_type;
@@ -87,7 +88,7 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, a
     const emphasis = Number(c.emphasis_index ?? 0);
     return (
       <AbsoluteFill style={{ ...base, justifyContent: "center", alignItems: "center" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 20, justifyContent: "center", padding: "0 24px" }}>
+        <div style={{ display: "flex", flexDirection: avoid?.stack ? "column" : "row", flexWrap: "wrap", gap: 20, justifyContent: "center", alignItems: "center", padding: "0 24px" }}>
           {words.map((w, i) => {
             const local = spring({ frame: frame - Math.round(i * 0.12 * fps), fps, config: { damping: 200 }, durationInFrames: Math.round(0.36 * fps) });
             return (
@@ -117,11 +118,13 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, a
   if (vt === "flow_steps") {
     const nodes: string[] = c.nodes ?? [];
     const details: string[] = c.steps_detail ?? [];
+    // T-13 横屏侧边竖条：右侧知识区宽 1120，三列太窄会折行 → avoid.stack=true 时改竖排（与竖屏一致）
+    const colLayout = vertical || avoid?.stack === true;
     return (
       <AbsoluteFill style={base}>
         {title}
-        <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", gap: vertical ? 14 : 26, alignItems: "stretch", flex: 1, justifyContent: "center", position: "relative" }}>
-          {vertical ? (
+        <div style={{ display: "flex", flexDirection: colLayout ? "column" : "row", gap: colLayout ? 14 : 26, alignItems: "stretch", flex: 1, justifyContent: "center", position: "relative" }}>
+          {colLayout ? (
             <div
               style={{
                 position: "absolute",
@@ -136,7 +139,7 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, a
           {nodes.map((n, i) => {
             const local = spring({ frame: frame - Math.round(i * 0.15 * fps), fps, config: { damping: 200 }, durationInFrames: Math.round(0.36 * fps) });
             return (
-              <div key={n} style={{ ...card(theme), flex: vertical ? "0 0 auto" : 1, opacity: local, transform: `translateY(${(1 - local) * 20}px)`, marginLeft: vertical ? 12 : 0, position: "relative", display: "flex", alignItems: "center", gap: vertical ? 16 : 14 }}>
+              <div key={n} style={{ ...card(theme), flex: colLayout ? "0 0 auto" : 1, opacity: local, transform: `translateY(${(1 - local) * 20}px)`, marginLeft: colLayout ? 12 : 0, position: "relative", display: "flex", alignItems: "center", gap: colLayout ? 16 : 14 }}>
                 <div
                   style={{
                     flex: "0 0 auto",
@@ -178,7 +181,7 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, a
     return (
       <AbsoluteFill style={base}>
         {title}
-        <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", gap: 16, flex: 1, justifyContent: "center" }}>
+        <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", gap: 16, flex: 1, justifyContent: "center", alignItems: avoid?.fit ? "center" : "stretch" }}>
           {[left, right].map((col: any, ci: number) => {
             const local = spring({ frame: frame - Math.round(ci * 0.18 * fps), fps, config: { damping: 200 }, durationInFrames: Math.round(0.36 * fps) });
             return (
@@ -272,7 +275,7 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, a
     return (
       <AbsoluteFill style={base}>
         {title}
-        <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", flexWrap: "wrap", gap: vertical ? 16 : 24, flex: 1, justifyContent: "center" }}>
+        <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", flexWrap: "wrap", gap: vertical ? 16 : 24, flex: 1, justifyContent: "center", alignItems: avoid?.fit ? "center" : "stretch" }}>
           {cards.map((cd, i) => {
             const local = spring({ frame: frame - Math.round(i * 0.14 * fps), fps, config: { damping: 160 }, durationInFrames: Math.round(0.32 * fps) });
             return (
@@ -283,7 +286,7 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, a
                   </span>
                   {cd.title}
                 </div>
-                <div style={{ marginTop: 8, fontSize: T(vertical ? 26 : 24) * (vertical ? 1 : s), color: theme.colors.text_secondary, lineHeight: 1.45 }}>{cd.body}</div>
+                <div style={{ marginTop: 8, fontSize: T(vertical ? 26 : 24) * (vertical ? 1 : s) * (avoid?.fit ? 0.9 : 1), color: theme.colors.text_secondary, lineHeight: 1.45, textWrap: "balance" as any }}>{cd.body}</div>
               </div>
             );
           })}
@@ -321,7 +324,7 @@ export const VisualScene: React.FC<Props> = ({ scene, theme, layout, vertical, a
     return (
       <AbsoluteFill style={base}>
         {title}
-        <div style={{ ...card(theme), flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: vertical ? 40 : 48 }}>
+        <div style={{ ...card(theme), ...(avoid?.panel ? { background: "transparent", border: "none", boxShadow: "none", padding: vertical ? 40 : 18 } : {}), flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: vertical ? 40 : (avoid?.panel ? 18 : 48), textAlign: avoid?.fit ? "center" : "left" }}>
           <div style={{ fontSize: T(vertical ? 38 : 40) * (vertical ? 1 : s), lineHeight: 1.55, color: theme.colors.text_primary, fontWeight: 700, whiteSpace: "pre-line" }}>
             “{c.quote}”
           </div>
