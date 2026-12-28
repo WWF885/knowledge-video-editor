@@ -169,6 +169,12 @@ def check_scenes(sb, r: Result):
             if sc["chapter"] not in (sb["navigation"].get("chapters") or []):
                 r.err("SCENE_CHAPTER", f"{sid} chapter「{sc['chapter']}」不在导航章节列表里")
 
+    # V2.12 R-40：两行金句 keyword 看板单条视频至多 2 个（所有方向）
+    kw_scenes = [s for s in scenes if s.get("visual_type") == "keyword"]
+    if len(kw_scenes) > 2:
+        r.err("KEYWORD_CAP", f"keyword 看板 {len(kw_scenes)} 个，超过 2 个上限",
+              "至多保留 2 个（建议 1 个）两行金句 keyword，其余改成 cards/summary/flow_steps/compare/timeline")
+
     # 覆盖率：每秒是否有安排
     total = scenes[-1]["end"] - scenes[0]["start"]
     covered = 0.0
@@ -256,6 +262,29 @@ def check_media_unique(sb, r: Result):
             seen[key] = sc.get("scene_id", "?")
 
 
+def check_v212_sync(sb, r: Result):
+    """V2.12 R-39：横屏 float_presenter_16x9 在音轨 +0.5s 时，真人小窗 mediaStart 必须 ≤ scene.start−0.5。"""
+    if (sb.get("layout_policy") or {}).get("mode") != "float_presenter_16x9":
+        return
+    cover_dur = float((sb.get("cover") or {}).get("duration") or 0)
+    scenes = sb.get("storyboard") or []
+    for sc in scenes:
+        c = sc.get("content") or {}
+        if not c.get("side_presenter"):
+            continue
+        ms = c.get("mediaStart")
+        sid = sc.get("scene_id", "?")
+        if ms is None:
+            r.warn("SYNC_MEDIASTART", f"{sid} 侧边小窗未设 mediaStart（默认取 scene.start），与 +0.5s 音轨会口型早 0.5s",
+                   f"content.mediaStart = round({sc.get('start', 0)} - {cover_dur if cover_dur == 0.5 else 0.5}, 2)")
+        elif cover_dur >= 0.5 and float(ms) > float(sc.get("start", 0)) - 0.45:
+            r.warn("SYNC_MEDIASTART", f"{sid} mediaStart={ms} 未扣除 0.5s 音频偏移（scene.start={sc.get('start')}），口型可能早半拍",
+                   f"改为 {round(float(sc.get('start', 0)) - 0.5, 2)} 后重渲，并抽小窗帧做对齐比对")
+    creds = ((sb.get("presenter") or {}).get("credentials") or [])
+    if creds and len(creds) != 5:
+        r.warn("CREDENTIALS_5LINES", f"横屏小框身份文案为 {len(creds)} 行，V2.12 固定 5 行",
+               "使用 @海峡旅者王文锋AI 起头的固定 5 行身份文案")
+
 def main():
     ap = argparse.ArgumentParser(description="分镜校验")
     ap.add_argument("--storyboard", required=True)
@@ -280,6 +309,7 @@ def main():
         check_scenes(sb, r)
         check_media_unique(sb, r)
         check_presenter(sb, r)
+        check_v212_sync(sb, r)
 
     if args.json:
         print(json.dumps({"ok": r.ok, "errors": r.errors, "warnings": r.warnings},
