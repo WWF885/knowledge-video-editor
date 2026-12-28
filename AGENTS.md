@@ -1,4 +1,4 @@
-# AGENTS.md · 执行协议（Knowledge Video Editor V2.11）
+# AGENTS.md · 执行协议（Knowledge Video Editor V2.12）
 
 本文件给**执行 Agent**读。人类读者请先看 `README.md`，规则总纲在 `SKILL.md`。
 
@@ -62,6 +62,11 @@ check_environment → analyze_video → 内容理解 → transcribe → 校对 �
 - ❌ 竖版 280–340s 长片看板 <18 或 >24 个、或出现 4–5s 快切看板；竖屏双语字幕小于中文 50px / 英文 31px；两行金句 `keyword` 看板 >2 个
 - ❌ 素材总库未实际盘点、或盘点无匹配却不写明数量/原因/替代来源就外取（R-33）
 - ❌ 只改分镜不重渲尾段/不重跑 QC；或把“最后看板→全屏真人→尾帧”三处抽帧验收省掉（R-36）
+- ❌ 横屏 240–300s 长片仍用 40–50 块 4–5s 快切看板；或每章看板偏离约 5 块（4–7 块）太远（R-37）
+- ❌ 横屏相邻知识看板之间用全屏真人承接（必须用语义匹配的横屏 B-roll；R-37）
+- ❌ 横屏顶部导航用 20–28px 小字或多行二级小字堆叠；未按单行 36px / 条高 86px / 左右边距 56px 设置（R-38）
+- ❌ 音轨/字幕整体 +0.5s 但真人小窗或全屏真人 `mediaStart` 未同步 −0.5s，导致口型早半拍；交付前未做小窗口型对齐抽检（R-39）
+- ❌ 横屏单条视频两行金句 `keyword` 看板 >2；或替换横屏封面中栏「王文锋」、删改小框下 5 行身份文案（R-40）
 
 ---
 
@@ -72,6 +77,14 @@ check_environment → analyze_video → 内容理解 → transcribe → 校对 �
 3. **总库优先与留痕（R-33 / R-31）**：先盘点 `https://my.feishu.cn/drive/folder/Oywtf53i8l7Gg8dxV7WcJyWAncg` root + `01_自有素材（主公上传）` + `02_图库素材（Pexels等）` + `03_个人形象`；视频/图片、语义和横竖版都要匹配；2026-12-28 实测 root 119 / 01 90 / 02 0 / 03 2，若候选均为王文锋本人商务场景带「豆包AI生成」水印且与当期为第三方讲者/工具教程不匹配，须在交付说明与素材清单写明盘点数字、抽检结论并保留 `library_inventory.json` + `library_sheet.jpg`，再外取 Pixabay 并登记。
 4. **竖屏节奏（R-34）**：280–340s 长片用 18–24 个知识看板，单块 8.4–10.0s（均值 ≥8.5s），与 b-roll 交替；竖屏双语字幕中文 50px / 英文 31px；全片两行金句 keyword 看板至多 2 个（建议 1 个），其余用信息型 cards / summary / flow_steps / compare。
 5. **尾段局部重渲与拼接（R-36）**：改尾段时 `--frames=s-e` 局部渲染，旧片 `trim=end_frame=s`，concat 后挂回原音轨；复核成片 `nb_frames`、314.6s CTA b-roll / 318.6s 片尾真人 / 319.4s 固定尾帧抽帧，`quality_check.py` 必须 **100/100、硬指标 20/20**。
+
+## V2.12 最新执行清单（2026-12-28 · R-37 ~ R-40）
+
+1. **横屏看板降频 + B-roll 承接（R-37）**：横屏 240–300s 全片 25–30 块看板、每章约 5 块（4–7 块），单块 5.0–13.5s（均值≈6.8s）；相邻看板之间全部用语义匹配的横屏 B-roll 承接，不用全屏真人；B-roll 唯一、单次播放、不循环；H-009 实测 27 块（6/4/7/6/4）+ 27 条 B-roll、56 镜。
+2. **横屏导航单行大字（R-38）**：单行 36px（去掉二级小字）、条高 86px、距顶 18px、左右边距 56px；3–6 章、每章 2–6 字；封面/尾帧隐藏。`templates/remotion/src/components/Navigation.tsx` 已改默认。
+3. **音画同步 / 口型对齐（R-39）**：音轨与字幕整体 +0.5s 时，所有真人镜头（`side_presenter` 小窗/全屏/片尾）`mediaStart = scene.start − 0.5`；交付前抽小窗帧比对确认口型与声音同步（H-009 v5：v5@7.0s vs v4@6.5s 误差 1.53；旧错位 5.65），不同步必须重渲。
+4. **keyword≤2 + 品牌锁定（R-40）**：单条视频两行金句 keyword ≤2（建议 1 个），其余信息型看板；横屏封面中栏「王文锋」保留；小框下固定 5 行身份文案。
+5. **横屏降频版验收（R-37）**：`float_presenter_16x9` 质检 16 项硬指标；降频版基准 **94/100·15/16**（3 个 >9.5s 看板各 −2、0.6 镜/3s 属预期；底线 ≥90 且无硬伤）；标准版仍以 100/100·16/16 为目标；抽帧验收含看板小窗口型对齐。
 
 ## 5. 输出格式
 
@@ -130,9 +143,9 @@ check_environment → analyze_video → 内容理解 → transcribe → 校对 �
 
 1. **首帧底图**：默认使用 `assets/horizontal_first_frame_master_2730x1536.png`（2730×1536 红印版三联图）；复制到项目 `work/media_h15_v3/cover_master_2730x1536.png`，storyboard 的 `cover.image_src` 写入相对路径 `media_h15_v3/cover_master_2730x1536.png`。
 2. **标题布局**：`cover.lines` 两行（每行 ≤4 字），`cover.image_layout = {center_x:0.5, top:332, width:720, font_size:154, line_height:1.12, line_gap:0.08, letter_spacing:0.015}`；两行落在中栏「王文锋」正上方，第一行白、第二行香槟金，无暗蒙层。
-3. **0.5s 快切 + 音频后移**：`cover.duration=0.5`，S001=0.00–0.50s；音轨 `adelay=500|500,apad=pad_dur=0.1`，S002 起所有镜头、字幕、动画、音效时间 +0.5s；S002 的 `mediaStart` 按 `新时间 t ↔ 原片 t-0.5s` 校准。
+3. **0.5s 快切 + 音频后移**：`cover.duration=0.5`，S001=0.00–0.50s；音轨 `adelay=500|500,apad=pad_dur=0.1`，S002 起所有镜头、字幕、动画、音效时间 +0.5s；**所有真人镜（含 `side_presenter` 小窗 / 全屏 / 片尾）的 `mediaStart = scene.start − 0.5`**，保证口型与声音同步（R-39）。
 4. **悬浮小框**：`layout_policy.mode="float_presenter_16x9"`，`presenter.box={width_px:312,height_px:555,top_px:156,margin_px:68}`；看板镜设 `content.side_presenter=true` 与 `presenter_side="left|right"` 左右交替；b-roll 不叠小框。
-5. **身份文字**：`presenter.credentials` 4 行；首行 26px 金色加粗，其余 22px 白；`paddingLeft=0` 贴小框左边缘；渲染后放大核对不溢出、不压字幕。
+5. **身份文字**：`presenter.credentials` 固定 5 行（`@海峡旅者王文锋AI` / `•福建海峡高速旅游公司总经理` / `•16年两岸文旅运营服务经验` / `•飞书认证FDE-AI交付工程师` / `•AI智能体应用工程师（高级）`）；首行 26px 金色加粗，其余 22px 白；`paddingLeft=0` 贴小框左边缘；渲染后放大核对不溢出、不压字幕。
 6. **尾帧图**：新增 S061 `ending`，`ending={enabled:true, image_src:"media_h15_v3/end_card_2730x1536.png", image_hold_seconds:1.0, no_fade:true}`；整屏覆盖、隐藏导航/字幕、无淡出。
 7. **验收**：`validate_storyboard.py` 通过 → `render_video.py --video-bitrate 6M` → `quality_check.py` 100/100 硬指标全过 → 抽帧核对 0.0/0.4/0.55/0.8s 以及尾帧段 217.75/218.5s；`Cover.tsx` 已含 0.08–0.30s 第二行快速亮起，`Video.tsx` 仅在对应 mode / image_src 下启用这些能力，竖屏路径保持原样。
 
