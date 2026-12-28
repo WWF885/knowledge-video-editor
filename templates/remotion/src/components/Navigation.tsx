@@ -12,7 +12,7 @@ type Props = {
   topOffset?: number;
   /** T-13 横屏侧边真人竖条：导航条整体右移让出竖条宽度 */
   leftOffset?: number;
-  /** T-15 横屏 v2：全屏居中加宽 + 章节概述副行（每章 name + 一句 note） */
+  /** T-15 横屏 v2：全屏居中加宽 + 章节概述副行（每章 name + 一句 note）；V2.12 起横屏忽略 notes */
   notes?: string[];
   wide?: boolean;
 };
@@ -21,7 +21,7 @@ type Props = {
  * 顶部动态章节导航（V1.0.2 重设计）。
  * 视觉：胶囊底 + 毛玻璃 + 细描边 + 柔和投影；当前章用一块随切换滑动的强调块高亮，
  * 已完成章保留一个强调色圆点，未开始章低调处理；底部一条极细的整片进度线。
- * 尺寸：竖屏高 76、距顶 230（封面期间由父组件隐藏）；横屏高 84、距顶 20，占高 ≤8%。
+ * 尺寸：竖屏高 76、距顶 230；横屏 V2.12：单行大字 36px、条高 86、距顶 18（去二级小字）。
  */
 export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layout, vertical, topOffset, leftOffset = 0, notes, wide = false }) => {
   const frame = useCurrentFrame();
@@ -33,13 +33,14 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
   const lightTheme =
     (0.299 * parseInt(_bg.slice(0, 2), 16) + 0.587 * parseInt(_bg.slice(2, 4), 16) + 0.114 * parseInt(_bg.slice(4, 6), 16)) / 255 > 0.6;
 
-  const hasNotes = !vertical && Array.isArray(notes) && notes.length > 0;
-  const marginX = vertical ? 40 : wide ? 64 : 96;
-  const height = Math.round((vertical ? 76 : 84) * (vertical ? 1 : s));
+  // V2.12 R-38：横屏导航固定单行 36px，忽略任何 notes 二级小字（保留入参兼容旧项目）
+  const hasNotes = false;
+  const marginX = vertical ? 40 : wide ? 56 : 96;
+  const height = Math.round((vertical ? 76 : 86) * (vertical ? 1 : s));
   const pad = Math.round(8 * (vertical ? 1 : s));
   const barW = resW - marginX * 2 - leftOffset;
   const chipW = barW / Math.max(1, chapters.length);
-  const fontPx = Math.round((vertical ? 27 : hasNotes ? 25 : 28) * (vertical ? 1 : s));
+  const fontPx = Math.round((vertical ? 27 : hasNotes ? 25 : 36) * (vertical ? 1 : s));
   const notePx = Math.round(17 * (vertical ? 1 : s));
 
   // 切章时强调块平滑滑动（0.4s）
@@ -64,7 +65,7 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
     <div
       style={{
         position: "absolute",
-        top: topOffset ?? (vertical ? 230 : 20),
+        top: topOffset ?? (vertical ? 230 : 18),
         left: marginX + leftOffset,
         right: marginX,
         height,
@@ -74,8 +75,8 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
         display: "flex",
         alignItems: "stretch",
         fontFamily: fontOf(theme),
-        background: lightTheme ? "rgba(255,255,255,0.96)" : "rgba(16,22,32,0.82)",
-        border: `1px solid ${lightTheme ? "rgba(23,60,57,0.12)" : "rgba(255,255,255,0.12)"}`,
+        background: lightTheme ? "rgba(255,255,255,0.96)" : "rgba(16,22,32,0.90)",
+        border: `1px solid ${lightTheme ? "rgba(23,60,57,0.12)" : "rgba(255,255,255,0.22)"}`,
         boxShadow: lightTheme
           ? "0 10px 24px rgba(23,60,57,0.10)"
           : "0 12px 28px rgba(0,0,0,0.34)",
@@ -110,7 +111,7 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: Math.round(fontPx * 0.34),
+              gap: Math.round(fontPx * 0.24),
             }}
           >
             {hasNotes ? (
@@ -160,24 +161,25 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
               <>
                 <span
                   style={{
-                    width: active ? 8 : 6,
-                    height: active ? 8 : 6,
-                    borderRadius: 4,
+                    width: active ? 12 : 8,
+                    height: active ? 12 : 8,
+                    borderRadius: 6,
                     background: done || active ? theme.colors.accent : "transparent",
                     border: done || active
                       ? `1px solid ${theme.colors.accent}`
-                      : `1px solid ${lightTheme ? "rgba(23,60,57,0.22)" : "rgba(255,255,255,0.22)"}`,
-                    opacity: active ? 1 : done ? 0.9 : 0.6,
+                      : `1px solid ${lightTheme ? "rgba(23,60,57,0.30)" : "rgba(255,255,255,0.34)"}`,
+                    opacity: active ? 1 : done ? 0.95 : 0.75,
                     flex: "0 0 auto",
                   }}
                 />
                 <span
                   style={{
                     fontSize: fontPx,
-                    fontWeight: active ? 800 : 600,
-                    letterSpacing: 0.5,
+                    fontWeight: active ? 900 : 700,
+                    letterSpacing: 1,
                     color: active ? theme.colors.text_primary : theme.colors.text_secondary,
-                    opacity: active ? 1 : done ? 0.88 : 0.52,
+                    opacity: active ? 1 : done ? 0.95 : 0.72,
+                    textShadow: active ? "0 2px 10px rgba(0,0,0,0.45)" : "none",
                     whiteSpace: "nowrap",
                   }}
                 >
@@ -195,7 +197,7 @@ export const Navigation: React.FC<Props> = ({ theme, chapters, activeIndex, layo
           position: "absolute",
           left: 0,
           bottom: 0,
-          height: 2,
+          height: 3,
           width: `${Math.round(doneRatio * 100)}%`,
           background: theme.colors.accent,
           opacity: 0.55,
